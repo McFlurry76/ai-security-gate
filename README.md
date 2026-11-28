@@ -3,7 +3,7 @@
 <img src="docs/assets/aisg-banner.png" alt="AiSG: AI Security Gate zero-dependency local security gate and remediation workflow" width="880" />
 
 <p>
-  <a href="https://github.com/McFlurry76/ai-security-gate/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-14181D?style=flat-square" alt="Release v1.0.0" /></a>
+  <a href="https://github.com/McFlurry76/ai-security-gate/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-14181D?style=flat-square" alt="Release v1.1.0" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D20-16A34A?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 20+" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/dependencies-0-14181D?style=flat-square" alt="Zero Dependencies" /></a>
   <a href="rules/"><img src="https://img.shields.io/badge/static%20rules-45%20MIT-D92D20?style=flat-square" alt="45 Custom MIT Rules" /></a>
@@ -54,7 +54,7 @@ AiSG stores every report (`REPORT.md`, `REPORT.html`, `findings.json`, and `hist
 Running AiSG against the included vulnerable sample app (`node src/cli.js scan "fixtures/toko-uji" --skip-osv`) catches client-trusted payment amounts, exposed credentials, dynamic SQL concatenation, vulnerable `lodash` packages, and container configuration flaws in one pass:
 
 <p align="center">
-  <img src="docs/assets/aisg-audit-preview.png" alt="Real AiSG scan report preview for fixtures/toko-uji showing BLOCKED gate status and redacted findings" width="960" />
+  <img src="docs/assets/aisg-audit-preview.png" alt="Real AiSG REPORT.html visual audit preview for fixtures/toko-uji showing BLOCKED gate status, filters, and redacted findings" width="960" />
 </p>
 
 ---

@@ -50,7 +50,7 @@ function loadAiFindings(aiFilePath) {
 }
 
 function printHelp() {
-  console.log(`AiSG (AI Security Gate) v1.0.0
+  console.log(`AiSG (AI Security Gate) v1.1.0
 
 Usage:
   aisg check-tools [--sast-engine opengrep|semgrep] [--json]

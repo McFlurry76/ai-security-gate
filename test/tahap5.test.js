@@ -174,6 +174,7 @@ test("installPluginToAntigravity and initGithubActionsWorkflow require approval 
     });
     assert.equal(installedPlugin.ok, true);
     assert.ok(fs.existsSync(path.join(installedPlugin.targetDir, "plugin.json")));
+    assert.ok(fs.existsSync(path.join(installedPlugin.targetDir, "assets", "logo.svg")));
     assert.ok(fs.existsSync(path.join(installedPlugin.targetDir, "mcp_config.json")));
     assert.ok(fs.existsSync(path.join(installedPlugin.targetDir, "LICENSE")));
     assert.ok(fs.existsSync(path.join(installedPlugin.targetDir, "src", "cli.js")));
@@ -195,11 +196,12 @@ test("installPluginToAntigravity and initGithubActionsWorkflow require approval 
   }
 });
 
-test("release documentation, license, and templates are clean of leaked secrets and consistent at v1.0.0", () => {
+test("release documentation, license, and templates are clean of leaked secrets and consistent at v1.1.0", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "package.json"), "utf8"));
   const plug = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, "plugin.json"), "utf8"));
-  assert.equal(pkg.version, "1.0.0");
-  assert.equal(plug.version, "1.0.0");
+  assert.equal(pkg.version, "1.1.0");
+  assert.equal(plug.version, "1.1.0");
+  assert.equal(plug.logo, "assets/logo.svg");
 
   const docFiles = [
     path.join(PROJECT_ROOT, "LICENSE"),

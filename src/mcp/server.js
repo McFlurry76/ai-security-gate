@@ -19,7 +19,7 @@ import { findLatestReportFile, getReportsBaseDir, readTextSafe, resolveInsideRoo
 const PROTOCOL_VERSION = "2024-11-05";
 const SERVER_INFO = {
   name: "aisg",
-  version: "1.0.0"
+  version: "1.1.0"
 };
 
 export const MCP_TOOLS = [

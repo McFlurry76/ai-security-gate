@@ -14,7 +14,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const AISG_ROOT_DIR = path.resolve(__dirname, "..", "..");
 
-const PLUGIN_COPY_DIRS = ["rules", "skills", "src", "templates"];
+const PLUGIN_COPY_DIRS = ["assets", "rules", "skills", "src", "templates"];
 const PLUGIN_COPY_FILES = ["plugin.json", "mcp_config.json", "package.json", "README.md", "LICENSE"];
 
 function promptApproval(questionText) {

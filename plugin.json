@@ -1,8 +1,12 @@
 {
   "name": "aisg",
   "displayName": "AiSG (AI Security Gate)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Automated cross-project security gate for AI-generated applications before they go live or ship to users.",
+  "logo": "assets/logo.svg",
+  "author": "McFlurry76",
+  "homepage": "https://github.com/McFlurry76/ai-security-gate",
+  "repository": "https://github.com/McFlurry76/ai-security-gate",
   "license": "MIT",
   "suggestedPrompts": [
     "Audit security of this project with AiSG",
