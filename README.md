@@ -9,7 +9,7 @@
   <a href="rules/"><img src="https://img.shields.io/badge/static%20rules-45%20MIT-D92D20?style=flat-square" alt="45 Custom MIT Rules" /></a>
   <a href="src/setup/clients.js"><img src="https://img.shields.io/badge/AI%20clients-23%20supported-14181D?style=flat-square" alt="23 AI Clients Supported" /></a>
   <a href="test/"><img src="https://img.shields.io/badge/tests-51%2F51%20passing-16A34A?style=flat-square" alt="51 of 51 Tests Passing" /></a>
-  <a href="appveyor.yml"><img src="https://img.shields.io/badge/CI-AppVeyor%20(Linux%20%2B%20Win)-14181D?style=flat-square" alt="AppVeyor CI Linux and Windows" /></a>
+  <a href="https://ci.appveyor.com/project/McFlurry76/ai-security-gate"><img src="https://img.shields.io/appveyor/build/McFlurry76/ai-security-gate/main?style=flat-square&label=AppVeyor%20(Linux%2BWin)" alt="AppVeyor Build Status (Linux and Windows)" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="MIT License" /></a>
 </p>
 
