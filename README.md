@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/aisg-logo.png" alt="AiSG security gate logo" width="88" height="88" />
-
-<h1>AiSG</h1>
-<p><strong>AI Security Gate</strong></p>
-<p>Zero-dependency local security gate and remediation workflow for AI-built web apps, APIs, and e-commerce backends.</p>
+<img src="docs/assets/aisg-banner.png" alt="AiSG: AI Security Gate zero-dependency local security gate and remediation workflow" width="880" />
 
 <p>
   <a href="https://github.com/McFlurry76/ai-security-gate/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-14181D?style=flat-square" alt="Release v1.0.0" /></a>

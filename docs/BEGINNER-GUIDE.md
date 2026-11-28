@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/aisg-guide-banner.png" alt="AiSG: AI Security Gate horizontal banner" width="820" />
+</p>
+
 # AiSG Beginner Guide (Plain Language)
 
 This guide explains how **AiSG** (AI Security Gate) works in everyday language so anyone can verify an AI-built app before sharing it with real users.
