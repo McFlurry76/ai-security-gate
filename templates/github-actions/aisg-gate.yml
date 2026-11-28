@@ -11,44 +11,44 @@ permissions:
 
 jobs:
   aisg-security-gate:
-    name: AiSG Pemeriksa Gerbang Keamanan
+    name: AiSG Security Gate Check
     runs-on: ubuntu-latest
 
     steps:
-      - name: Ambil kode proyek target
+      - name: Checkout target repository
         uses: actions/checkout@v4
 
-      - name: Siapkan Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Periksa keberadaan AiSG di repositori
+      - name: Verify AiSG availability in repository
         run: |
           if [ ! -f ".aisg/src/cli.js" ]; then
-            echo "Salin folder AiSG ke .aisg/ pada repositori ini atau ganti langkah ini dengan checkout repositori AiSG Anda."
+            echo "Bundle AiSG under .aisg/ or checkout your AiSG repository here before running the scan."
             exit 1
           fi
 
-      - name: Pasang Opengrep, Gitleaks (program utama), dan Trivy versi gratis
+      - name: Install Opengrep, Gitleaks CLI, and Trivy (free open-source releases)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
 
-          # Opengrep CLI resmi (memakai aturan lokal MIT di rules/)
+          # Official Opengrep CLI (uses AiSG MIT-licensed local rules in rules/)
           OG_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/opengrep/opengrep/releases/latest" | jq -r '.assets[] | select(.name | test("opengrep_manylinux_x86$")) | .browser_download_url' | head -n1)
           curl -fsSL "$OG_URL" -o "$HOME/.local/bin/opengrep"
           chmod +x "$HOME/.local/bin/opengrep"
 
-          # Gitleaks CLI resmi (program utama terbuka langsung, gratis tanpa batas repositori)
+          # Official Gitleaks CLI (open-source standalone binary, free for unlimited repos)
           GL_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/gitleaks/gitleaks/releases/latest" | jq -r '.assets[] | select(.name | test("linux_x64\\.tar\\.gz$")) | .browser_download_url' | head -n1)
           curl -fsSL "$GL_URL" -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C "$HOME/.local/bin" gitleaks
           chmod +x "$HOME/.local/bin/gitleaks"
 
-          # Trivy CLI resmi
+          # Official Trivy CLI
           TRIVY_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | jq -r '.assets[] | select(.name | test("Linux-64bit\\.tar\\.gz$")) | .browser_download_url' | head -n1)
           curl -fsSL "$TRIVY_URL" -o /tmp/trivy.tar.gz
           tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
@@ -56,13 +56,13 @@ jobs:
 
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Jalankan pemeriksaan AiSG dan tahan penggabungan bila DIBLOKIR
+      - name: Run AiSG scan and block merge when status is BLOCKED
         env:
           AISG_REPORTS_DIR: ${{ runner.temp }}/aisg-reports
         run: |
           node .aisg/src/cli.js scan . --out "${{ runner.temp }}/aisg-run" --skip-osv --github-summary
 
-      - name: Simpan arsip laporan bersih (nilai rahasia disamarkan)
+      - name: Upload redacted security report artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:

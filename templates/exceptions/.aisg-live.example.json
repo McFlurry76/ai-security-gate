@@ -1,6 +1,6 @@
 {
-  "approved_by": "Pemilik Proyek",
+  "approved_by": "Project Owner",
   "staging_hosts": [
-    "staging.contoh.internal"
+    "staging.example.internal"
   ]
 }

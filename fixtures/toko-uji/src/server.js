@@ -18,23 +18,23 @@ function startTokoUjiServer({ port = 0, host = "127.0.0.1" } = {}) {
     if (reqUrl.pathname.startsWith("/api/orders/")) {
       const id = reqUrl.pathname.split("/").pop();
       res.writeHead(200);
-      res.end(JSON.stringify({ orderId: id, email: "pembeli@contoh.local", total: 150000 }));
+      res.end(JSON.stringify({ orderId: id, email: "buyer@example.local", total: 150000 }));
       return;
     }
 
     if (reqUrl.pathname === "/api/admin/stats") {
       if (req.headers.authorization !== "Bearer test-stage3-token") {
         res.writeHead(401);
-        res.end(JSON.stringify({ error: "Butuh otentikasi" }));
+        res.end(JSON.stringify({ error: "Authentication required" }));
         return;
       }
       res.writeHead(200);
-      res.end(JSON.stringify({ totalOrders: 42, note: "Area admin uji" }));
+      res.end(JSON.stringify({ totalOrders: 42, note: "Sample admin area" }));
       return;
     }
 
     res.writeHead(404);
-    res.end(JSON.stringify({ error: "Tidak ditemukan" }));
+    res.end(JSON.stringify({ error: "Not found" }));
   });
 
   return new Promise((resolve, reject) => {
@@ -55,6 +55,6 @@ module.exports = { startTokoUjiServer };
 if (require.main === module) {
   const port = Number.parseInt(process.env.PORT || "3099", 10);
   startTokoUjiServer({ port }).then((started) => {
-    console.log(`Server toko uji aktif di ${started.url}`);
+    console.log(`Sample test server listening at ${started.url}`);
   });
 }

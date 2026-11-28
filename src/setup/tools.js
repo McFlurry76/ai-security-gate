@@ -8,7 +8,7 @@ export const TOOL_DEFINITIONS = {
   opengrep: {
     id: "opengrep",
     label: "Opengrep",
-    role: "Pemeriksa pola kode berbahaya",
+    role: "Static code vulnerability pattern scanner",
     versionArgs: ["--version"],
     installHints: {
       win32: "irm https://raw.githubusercontent.com/opengrep/opengrep/main/install.ps1 | iex",
@@ -19,29 +19,29 @@ export const TOOL_DEFINITIONS = {
   gitleaks: {
     id: "gitleaks",
     label: "Gitleaks",
-    role: "Pencari kata sandi dan kunci rahasia bocor",
+    role: "Exposed password and secret key detector",
     versionArgs: ["version"],
     installHints: {
       win32: "winget install --id Gitleaks.Gitleaks -e --accept-source-agreements --accept-package-agreements",
       darwin: "brew install gitleaks",
-      linux: "Pasang gitleaks dari rilis resmi GitHub (gitleaks/gitleaks)"
+      linux: "Install gitleaks from the official GitHub releases (gitleaks/gitleaks)"
     }
   },
   trivy: {
     id: "trivy",
     label: "Trivy",
-    role: "Pemeriksa komponen pihak ketiga dan pengaturan Docker",
+    role: "Third-party dependency and Docker configuration scanner",
     versionArgs: ["--version"],
     installHints: {
       win32: "winget install --id AquaSecurity.Trivy -e --accept-source-agreements --accept-package-agreements",
       darwin: "brew install trivy",
-      linux: "Pasang trivy dari repositori resmi Aqua Security"
+      linux: "Install trivy from the official Aqua Security repository"
     }
   },
   semgrep: {
     id: "semgrep",
     label: "Semgrep",
-    role: "Alternatif pemeriksa pola kode (pengganti opsional Opengrep)",
+    role: "Alternative code pattern scanner (optional fallback for Opengrep)",
     versionArgs: ["--version"],
     optional: true,
     installHints: {
@@ -53,37 +53,37 @@ export const TOOL_DEFINITIONS = {
   "osv-scanner": {
     id: "osv-scanner",
     label: "OSV-Scanner",
-    role: "Pemeriksa kerentanan komponen lapisan kedua berbasis basis data OSV (opsional)",
+    role: "Secondary dependency vulnerability scanner powered by the OSV database (optional)",
     versionArgs: ["--version"],
     optional: true,
     installHints: {
       win32: "winget install --id Google.OSVScanner -e --accept-source-agreements --accept-package-agreements",
       darwin: "brew install osv-scanner",
-      linux: "Unduh rilis resmi osv-scanner dari github.com/google/osv-scanner/releases"
+      linux: "Download the official osv-scanner release from github.com/google/osv-scanner/releases"
     }
   },
   zap: {
     id: "zap",
     label: "OWASP ZAP",
-    role: "Pemeriksa aplikasi web yang sedang berjalan atau staging (opsional Tahap 3)",
+    role: "Live security scanner for running local or staging web apps (optional)",
     versionArgs: ["-cmd", "-version"],
     optional: true,
     installHints: {
       win32: "winget install --id ZAP.ZAP -e --accept-source-agreements --accept-package-agreements",
       darwin: "brew install --cask zap",
-      linux: "Pasang OWASP ZAP atau jalankan melalui Docker ghcr.io/zaproxy/zaproxy:stable"
+      linux: "Install OWASP ZAP or run via Docker ghcr.io/zaproxy/zaproxy:stable"
     }
   },
   docker: {
     id: "docker",
     label: "Docker",
-    role: "Wadah opsional untuk menjalankan OWASP ZAP tanpa memasang ZAP secara lokal",
+    role: "Optional container runtime for running OWASP ZAP without installing it locally",
     versionArgs: ["--version"],
     optional: true,
     installHints: {
       win32: "winget install --id Docker.DockerDesktop -e --accept-source-agreements --accept-package-agreements",
       darwin: "brew install --cask docker",
-      linux: "Pasang Docker Engine dari dokumentasi resmi Docker"
+      linux: "Install Docker Engine from the official Docker documentation"
     }
   }
 };
@@ -340,7 +340,7 @@ function probeToolGroup(toolIds, options = {}) {
         installed: false,
         path: binPath,
         version: null,
-        error: "Program ditemukan tetapi gagal dijalankan",
+        error: "Binary found on disk but failed to run",
         installHint: def.installHints[platform] || def.installHints.linux
       };
       missing.push(id);
@@ -414,7 +414,7 @@ export function getInstallSteps(missingIds, platform = process.platform) {
         return {
           id,
           customInstaller: "opengrep_win32",
-          display: "Unduh arsip rilis resmi Windows dari github.com/opengrep/opengrep ke %USERPROFILE%\\.opengrep\\cli\\"
+          display: "Download the official Windows release archive from github.com/opengrep/opengrep into %USERPROFILE%\\.opengrep\\cli\\"
         };
       }
       if (id === "osv-scanner") {
@@ -502,7 +502,7 @@ export async function runOptionalSetup(options = {}) {
       approved = await options.confirmFn(plannedSummary);
     } else if (process.stdin.isTTY) {
       approved = await promptUserApproval(
-        `Pasang alat tambahan (${missingOptional.join(", ")}) sekarang? [y/N]: `
+        `Install optional tools (${missingOptional.join(", ")}) now? [y/N]: `
       );
     }
   }
@@ -514,7 +514,7 @@ export async function runOptionalSetup(options = {}) {
       requiresApproval: true,
       missing: missingOptional,
       plannedSteps: plannedSummary,
-      message: "Pemasangan alat tambahan dibatalkan karena belum ada persetujuan pengguna."
+      message: "Optional tool installation canceled because explicit user approval was not given."
     };
   }
 
@@ -546,12 +546,12 @@ async function installOpengrepWindows(homeDir = os.homedir()) {
     headers: { "User-Agent": "AiSG-Setup" }
   });
   if (!res.ok) {
-    return { id: "opengrep", ok: false, message: `Gagal memeriksa rilis Opengrep (HTTP ${res.status})` };
+    return { id: "opengrep", ok: false, message: `Failed to check Opengrep releases (HTTP ${res.status})` };
   }
   const release = await res.json();
   const asset = (release.assets || []).find((a) => a.name === "opengrep_windows_x86.zip");
   if (!asset) {
-    return { id: "opengrep", ok: false, message: "Aset opengrep_windows_x86.zip tidak ditemukan di rilis terbaru." };
+    return { id: "opengrep", ok: false, message: "Asset opengrep_windows_x86.zip was not found in the latest release." };
   }
 
   const tag = String(release.tag_name || "latest").replace(/[^a-zA-Z0-9._-]/g, "");
@@ -561,10 +561,10 @@ async function installOpengrepWindows(homeDir = os.homedir()) {
   const zipPath = path.join(tmpDir, asset.name);
 
   try {
-    console.log(`Mengunduh Opengrep ${tag} (${asset.name})...`);
+    console.log(`Downloading Opengrep ${tag} (${asset.name})...`);
     const dl = await fetch(asset.browser_download_url, { headers: { "User-Agent": "AiSG-Setup" } });
     if (!dl.ok) {
-      return { id: "opengrep", ok: false, message: `Gagal mengunduh Opengrep (HTTP ${dl.status})` };
+      return { id: "opengrep", ok: false, message: `Failed to download Opengrep (HTTP ${dl.status})` };
     }
     const buf = Buffer.from(await dl.arrayBuffer());
     fs.writeFileSync(zipPath, buf);
@@ -575,7 +575,7 @@ async function installOpengrepWindows(homeDir = os.homedir()) {
       windowsHide: true
     });
     if (extractRes.status !== 0) {
-      return { id: "opengrep", ok: false, message: `Gagal mengekstrak arsip Opengrep: ${extractRes.stderr}` };
+      return { id: "opengrep", ok: false, message: `Failed to extract Opengrep archive: ${extractRes.stderr}` };
     }
 
     // Some releases unpack directly, others inside a single nested directory.
@@ -645,18 +645,18 @@ export async function runSetup(options = {}) {
     if (typeof options.confirmFn === "function") {
       approved = await options.confirmFn(steps);
     } else if (process.stdin.isTTY) {
-      console.log("Alat berikut belum terpasang dan akan dipasang dari sumber resmi:");
+      console.log("The following required tools are missing and will be installed from official sources:");
       for (const step of steps) {
         console.log(`- ${step.id}: ${step.display}`);
       }
-      approved = await promptUserApproval("Apakah Anda mengizinkan AiSG memasang alat tersebut sekarang? (ya/tidak): ");
+      approved = await promptUserApproval("Do you allow AiSG to install these tools now? (yes/no): ");
     } else {
       return {
         ok: false,
         requiresApproval: true,
         missing: status.missing,
         plannedSteps: steps.map((s) => ({ id: s.id, command: s.display })),
-        message: "Pemasangan dibatalkan karena belum ada izin eksplisit. Jalankan ulang dengan persetujuan Anda (--yes)."
+        message: "Installation canceled because explicit permission was not given. Re-run with your approval (--yes)."
       };
     }
   }
@@ -666,7 +666,7 @@ export async function runSetup(options = {}) {
       ok: false,
       declined: true,
       missing: status.missing,
-      message: "Pemasangan dibatalkan oleh pengguna."
+      message: "Installation canceled by the user."
     };
   }
 
@@ -677,7 +677,7 @@ export async function runSetup(options = {}) {
       continue;
     }
     if (!step.command) {
-      results.push({ id: step.id, ok: false, message: `Pasang manual: ${step.display}` });
+      results.push({ id: step.id, ok: false, message: `Install manually: ${step.display}` });
       continue;
     }
     const res = spawnSync(step.command, step.args, {

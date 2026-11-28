@@ -43,7 +43,7 @@ async function zapApiCall(apiBase, apiKey, endpoint, params = {}) {
   }
   const res = await fetch(url.toString(), { method: "GET" });
   if (!res.ok) {
-    throw new Error(`ZAP API ${endpoint} gagal (HTTP ${res.status})`);
+    throw new Error(`ZAP API ${endpoint} failed (HTTP ${res.status})`);
   }
   return res.json();
 }
@@ -59,7 +59,7 @@ async function waitUntilZapReady(apiBase, apiKey, timeoutMs = 45_000) {
     }
     await sleep(1000);
   }
-  throw new Error("OWASP ZAP daemon tidak merespons tepat waktu.");
+  throw new Error("OWASP ZAP daemon did not respond in time.");
 }
 
 async function pollZapProgress(fetchStatusFn, timeoutMs = 120_000) {
@@ -89,7 +89,7 @@ function normalizeDockerAlerts(parsedJson) {
       const firstInstance = (alert.instances || [])[0] || {};
       alerts.push({
         pluginId: alert.pluginid || alert.alertRef || "ZAP",
-        name: alert.name || alert.alert || "Temuan OWASP ZAP",
+        name: alert.name || alert.alert || "OWASP ZAP Finding",
         riskcode: String(alert.riskcode ?? "1"),
         desc: alert.desc || "",
         solution: alert.solution || "",
@@ -178,7 +178,7 @@ async function runZapViaDaemon({
     }, Math.floor(timeoutMs / 2));
 
     if (!spiderDone) {
-      return { tool: "zap", status: "timeout", error: "Pemetaan halaman ZAP melewati batas waktu.", rawAlerts: [] };
+      return { tool: "zap", status: "timeout", error: "ZAP page crawl timed out.", rawAlerts: [] };
     }
 
     // Wait briefly for passive scanner queue to drain.
@@ -197,14 +197,14 @@ async function runZapViaDaemon({
       }, Math.floor(timeoutMs / 2));
 
       if (!ascanDone) {
-        return { tool: "zap", status: "timeout", error: "Pengujian aktif ZAP melewati batas waktu.", rawAlerts: [] };
+        return { tool: "zap", status: "timeout", error: "ZAP active security scan timed out.", rawAlerts: [] };
       }
     }
 
     const alertsRes = await zapApiCall(apiBase, apiKey, "/JSON/core/view/alerts/", { baseurl: targetUrl });
     const rawAlerts = (alertsRes.alerts || []).map((a) => ({
       pluginId: a.pluginId || a.alertRef || "ZAP",
-      name: a.name || a.alert || "Temuan OWASP ZAP",
+      name: a.name || a.alert || "OWASP ZAP Finding",
       riskcode: String(a.riskcode ?? "1"),
       desc: a.description || a.desc || "",
       solution: a.solution || "",
@@ -265,7 +265,7 @@ async function runZapViaDocker({
   });
 
   if (res.timedOut) {
-    return { tool: "zap", status: "timeout", error: "OWASP ZAP Docker melewati batas waktu.", rawAlerts: [] };
+    return { tool: "zap", status: "timeout", error: "OWASP ZAP Docker scan timed out.", rawAlerts: [] };
   }
 
   const outFile = path.join(tempDir, outName);
@@ -273,7 +273,7 @@ async function runZapViaDocker({
     return {
       tool: "zap",
       status: "failed",
-      error: res.stderr.trim() || `OWASP ZAP Docker gagal (kode ${res.exitCode})`,
+      error: res.stderr.trim() || `OWASP ZAP Docker failed (exit code ${res.exitCode})`,
       rawAlerts: []
     };
   }
@@ -343,7 +343,7 @@ export async function runZapScanner({
   return {
     tool: "zap",
     status: "not_installed",
-    error: "OWASP ZAP maupun Docker belum terpasang di komputer ini.",
+    error: "Neither OWASP ZAP nor Docker is installed on this machine.",
     rawAlerts: []
   };
 }

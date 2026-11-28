@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { sanitizeOutputText } from "../normalizer/redact.js";
 
 /**
- * Menulis ringkasan laporan 4 blok yang sudah disamarkan rahasianya ke GitHub Job Summary.
+ * Appends the redacted 4-block markdown report to GitHub Job Summary.
  */
 export function appendGithubStepSummary({
   reportMdPath = null,
@@ -10,7 +10,7 @@ export function appendGithubStepSummary({
   summaryFilePath = process.env.GITHUB_STEP_SUMMARY || null
 }) {
   if (!summaryFilePath) {
-    return { written: false, reason: "GITHUB_STEP_SUMMARY tidak disetel." };
+    return { written: false, reason: "GITHUB_STEP_SUMMARY is not set." };
   }
 
   let rawMd = mdContent;
@@ -18,7 +18,7 @@ export function appendGithubStepSummary({
     rawMd = fs.readFileSync(reportMdPath, "utf8");
   }
   if (!rawMd) {
-    return { written: false, reason: "Isi laporan markdown belum tersedia." };
+    return { written: false, reason: "Markdown report content is not available." };
   }
 
   const safeMd = sanitizeOutputText(rawMd);

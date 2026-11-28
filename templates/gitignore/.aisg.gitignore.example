@@ -1,4 +1,4 @@
-# Daftar abai aman untuk proyek yang memakai AiSG
+# Recommended ignore rules for projects using AiSG
 .env
 .env.*
 !.env.example

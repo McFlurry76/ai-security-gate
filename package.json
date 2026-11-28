@@ -1,7 +1,7 @@
 {
   "name": "aisg",
   "version": "1.0.0",
-  "description": "AiSG (AI Security Gate): pemeriksaan keamanan otomatis lintas proyek untuk hasil kerja AI coding agent.",
+  "description": "AiSG (AI Security Gate): automated cross-project security gate for AI-built applications before launch.",
   "type": "module",
   "license": "MIT",
   "bin": {

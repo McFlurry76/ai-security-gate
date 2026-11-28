@@ -35,7 +35,7 @@ export function loadExceptions(targetDir, options = {}) {
       exists: true,
       active: [],
       expired: [],
-      invalid: [{ reason: "File .aisg-exceptions.json tidak bisa dibaca atau terlalu besar." }]
+      invalid: [{ reason: "Could not read .aisg-exceptions.json or file exceeds maximum allowed size." }]
     };
   }
 
@@ -47,7 +47,7 @@ export function loadExceptions(targetDir, options = {}) {
       exists: true,
       active: [],
       expired: [],
-      invalid: [{ reason: `Format JSON .aisg-exceptions.json tidak valid: ${err.message}` }]
+      invalid: [{ reason: `Invalid JSON format in .aisg-exceptions.json: ${err.message}` }]
     };
   }
 
@@ -65,7 +65,7 @@ export function loadExceptions(targetDir, options = {}) {
     if (!idOrPrint || !reason || !approvedBy || !isValidCalendarDate(expiresAt)) {
       invalid.push({
         entry: item,
-        reason: "Setiap pengecualian wajib mengisi finding_id/fingerprint, reason, approved_by, dan expires_at (YYYY-MM-DD)."
+        reason: "Each exception must define finding_id/fingerprint, reason, approved_by, and a valid calendar expires_at (YYYY-MM-DD)."
       });
       continue;
     }

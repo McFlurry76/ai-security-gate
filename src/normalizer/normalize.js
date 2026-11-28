@@ -70,22 +70,22 @@ function normalizeGitleaks(rawFindings, targetDir) {
     const startLine = Number.isInteger(item.StartLine) && item.StartLine > 0 ? item.StartLine : 1;
     const endLine = Number.isInteger(item.EndLine) && item.EndLine >= startLine ? item.EndLine : startLine;
     const ruleId = item.RuleID || "generic-secret";
-    const desc = item.Description || "Kunci rahasia atau kata sandi terdeteksi di dalam proyek";
+    const desc = item.Description || "Secret key or password detected in the project";
     const severity = mapGitleaksSeverity(ruleId, desc);
 
     return {
       source_prefix: "GITLEAKS",
       fingerprint: makeFingerprint(["secrets", file, startLine, ruleId]),
-      title: `Kunci rahasia atau kredensial terdeteksi (${ruleId})`,
+      title: `Exposed secret or credential detected (${ruleId})`,
       category: "secrets",
       severity,
       verification_status: "confirmed",
       source_tools: ["gitleaks"],
       location: { file, start_line: startLine, end_line: endLine },
-      summary: `${desc} ditemukan langsung di file ${file} baris ${startLine}.`,
-      impact: "Siapa saja yang memiliki akses baca ke kode atau riwayat Git dapat menyalahgunakan kredensial tersebut.",
+      summary: `${desc} found directly in file ${file} on line ${startLine}.`,
+      impact: "Anyone with read access to the source files or Git history can abuse this credential.",
       redacted_evidence: describeRedactedSecret(item.Secret || item.Match, desc),
-      remediation: "Pindahkan kunci rahasia ke variabel lingkungan server, pastikan file rahasia diabaikan Git, lalu segera ganti kunci lama dengan kunci baru.",
+      remediation: "Move the secret to a server environment variable, ensure secret files are ignored by Git, and revoke and rotate the leaked key immediately.",
       retest_status: "pending",
       retest_evidence: null,
       reference_ids: ["CWE-798", "OWASP-A07"]
@@ -110,16 +110,16 @@ function normalizeSast(rawFindings, toolName, targetDir) {
     return {
       source_prefix: toolName.toUpperCase(),
       fingerprint: makeFingerprint([category, file, startLine, shortRule]),
-      title: sanitizeOutputText(item.extra?.message || `Pola berisiko terdeteksi (${shortRule})`),
+      title: sanitizeOutputText(item.extra?.message || `Risky code pattern detected (${shortRule})`),
       category,
       severity,
       verification_status: "confirmed",
       source_tools: [toolName],
       location: { file, start_line: startLine, end_line: endLine },
-      summary: sanitizeOutputText(item.extra?.message || `Aturan ${shortRule} terpicu pada ${file} baris ${startLine}.`),
-      impact: sanitizeOutputText(meta.impact || "Pola kode ini berpotensi membuka celah keamanan jika dapat dijangkau masukan pengguna."),
-      redacted_evidence: sanitizeOutputText(`Pola aturan ${shortRule} cocok pada ${file}:${startLine}-${endLine}.`),
-      remediation: sanitizeOutputText(meta.remediation || "Perbaiki pola kode sesuai rekomendasi keamanan standar untuk kategori ini."),
+      summary: sanitizeOutputText(item.extra?.message || `Rule ${shortRule} matched in ${file} on line ${startLine}.`),
+      impact: sanitizeOutputText(meta.impact || "This pattern may introduce a security hole if reachable by user input."),
+      redacted_evidence: sanitizeOutputText(`Rule pattern ${shortRule} matched at ${file}:${startLine}-${endLine}.`),
+      remediation: sanitizeOutputText(meta.remediation || "Fix this code pattern using standard secure coding practices for this category."),
       retest_status: "pending",
       retest_evidence: null,
       reference_ids: refs
@@ -133,7 +133,7 @@ function normalizeTrivy(rawResults, targetDir) {
     const file = relPathFromTarget(targetDir, res.Target);
 
     for (const vuln of res.Vulnerabilities || []) {
-      const pkg = vuln.PkgName || "komponen";
+      const pkg = vuln.PkgName || "package";
       const installed = vuln.InstalledVersion || "?";
       const fixed = vuln.FixedVersion || null;
       const cve = vuln.VulnerabilityID || "CVE-UNKNOWN";
@@ -142,18 +142,18 @@ function normalizeTrivy(rawResults, targetDir) {
       out.push({
         source_prefix: "TRIVY",
         fingerprint: makeFingerprint(["dependencies", file, pkg, cve]),
-        title: `Komponen ${pkg} (${installed}) memiliki celah keamanan ${cve}`,
+        title: `Component ${pkg} (${installed}) has vulnerability ${cve}`,
         category: "dependencies",
         severity,
         verification_status: "confirmed",
         source_tools: ["trivy"],
         location: { file, start_line: 1, end_line: 1 },
-        summary: sanitizeOutputText(vuln.Title || vuln.Description || `Paket ${pkg} versi ${installed} tercatat rentan (${cve}).`),
-        impact: "Celah yang sudah diketahui umum pada pustaka pihak ketiga dapat dimanfaatkan penyerang jika jalur kodenya aktif.",
-        redacted_evidence: sanitizeOutputText(`${pkg}@${installed} pada ${file} tercatat sebagai ${cve}.`),
+        summary: sanitizeOutputText(vuln.Title || vuln.Description || `Package ${pkg} version ${installed} has a known vulnerability (${cve}).`),
+        impact: "Known flaws in third-party libraries can be exploited if the affected code path is used.",
+        redacted_evidence: sanitizeOutputText(`${pkg}@${installed} in ${file} matched ${cve}.`),
         remediation: fixed
-          ? `Perbarui ${pkg} dari versi ${installed} ke minimal versi ${fixed}.`
-          : `Belum ada versi perbaikan resmi untuk ${cve}; evaluasi penggantian paket atau batasi penggunaannya.`,
+          ? `Upgrade ${pkg} from version ${installed} to at least ${fixed}.`
+          : `No official patched version is listed yet for ${cve}; evaluate replacing the package or limiting its exposure.`,
         retest_status: "pending",
         retest_evidence: null,
         reference_ids: [cve]
@@ -169,16 +169,16 @@ function normalizeTrivy(rawResults, targetDir) {
       out.push({
         source_prefix: "TRIVY",
         fingerprint: makeFingerprint(["infra_devops", file, startLine, id]),
-        title: sanitizeOutputText(mis.Title || `Kesalahan pengaturan infrastruktur (${id})`),
+        title: sanitizeOutputText(mis.Title || `Infrastructure misconfiguration (${id})`),
         category: "infra_devops",
         severity,
         verification_status: "confirmed",
         source_tools: ["trivy"],
         location: { file, start_line: startLine, end_line: endLine },
-        summary: sanitizeOutputText(mis.Description || mis.Message || `Pengaturan di ${file} melanggar praktik aman (${id}).`),
-        impact: "Pengaturan wadah aplikasi atau konfigurasi yang longgar memperbesar risiko penyalahgunaan jika sistem terhubung ke jaringan.",
-        redacted_evidence: sanitizeOutputText(`${id} terdeteksi di ${file}:${startLine}.`),
-        remediation: sanitizeOutputText(mis.Resolution || "Perbaiki pengaturan mengikuti panduan keamanan Trivy."),
+        summary: sanitizeOutputText(mis.Description || mis.Message || `Configuration in ${file} violates security best practices (${id}).`),
+        impact: "Permissive container or runtime configurations widen the blast radius if the service is reachable over a network.",
+        redacted_evidence: sanitizeOutputText(`${id} detected in ${file}:${startLine}.`),
+        remediation: sanitizeOutputText(mis.Resolution || "Update this setting following the Trivy hardening recommendation."),
         retest_status: "pending",
         retest_evidence: null,
         reference_ids: [id]
@@ -213,39 +213,39 @@ function normalizeAiFindings(aiItems, targetDir) {
     } else if (!file || !startLine) {
       // Guardrail 1: findings without concrete file and line stay needs_validation.
       verificationStatus = "needs_validation";
-      downgradeNote = "Belum menyertakan lokasi file dan baris kode yang pasti.";
+      downgradeNote = "Missing an exact source file path and line number.";
     } else if (
       verificationStatus === "confirmed" &&
       (severity === "critical" || severity === "high") &&
       !sourceTools.includes("ai_verifier")
     ) {
-      // Guardrail 1: Critical/High AI findings require independent AI Pembantah verification.
+      // Guardrail 1: Critical/High AI findings require independent Verifier confirmation.
       verificationStatus = "needs_validation";
-      downgradeNote = "Menunggu verifikasi terpisah oleh AI Pembantah sebelum dapat dinyatakan Terbukti.";
+      downgradeNote = "Waiting for independent Verifier review before this can be marked Confirmed.";
     } else if (!["confirmed", "needs_validation", "rejected"].includes(verificationStatus)) {
       verificationStatus = "needs_validation";
     }
 
-    const summaryText = sanitizeOutputText(item.summary || "Dugaan celah logika bisnis ditemukan oleh analisis AI.");
+    const summaryText = sanitizeOutputText(item.summary || "Suspected business-logic vulnerability identified by AI review.");
     const summaryWithNote = downgradeNote ? `${summaryText} (${downgradeNote})` : summaryText;
 
     out.push({
       source_prefix: "AI",
       fingerprint: item.fingerprint || makeFingerprint(["ai", category, file || "unknown", startLine || 0, item.title]),
-      title: sanitizeOutputText(item.title || "Temuan analisis AI"),
+      title: sanitizeOutputText(item.title || "AI security review finding"),
       category,
       severity,
       verification_status: verificationStatus,
       source_tools: sourceTools,
       location: {
-        file: file || "tidak-diketahui",
+        file: file || "unknown",
         start_line: startLine || 1,
         end_line: endLine || 1
       },
       summary: summaryWithNote,
-      impact: sanitizeOutputText(item.impact || "Berpotensi mengganggu keamanan data atau alur bisnis aplikasi."),
-      redacted_evidence: sanitizeOutputText(item.redacted_evidence || "Berdasarkan penelusuran alur kode sumber."),
-      remediation: sanitizeOutputText(item.remediation || "Terapkan validasi di sisi server pada jalur kode terkait."),
+      impact: sanitizeOutputText(item.impact || "Could expose sensitive data or allow abuse of application workflows."),
+      redacted_evidence: sanitizeOutputText(item.redacted_evidence || "Based on static review of the source code flow."),
+      remediation: sanitizeOutputText(item.remediation || "Enforce strict server-side authorization and input validation on this path."),
       retest_status: item.retest_status === "fixed_verified" ? "fixed_verified" : "pending",
       retest_evidence: item.retest_evidence ? sanitizeOutputText(item.retest_evidence) : null,
       reference_ids: Array.isArray(item.reference_ids) ? item.reference_ids.map(String) : []
@@ -292,7 +292,7 @@ function normalizeOsv(rawResults, targetDir) {
   for (const res of rawResults || []) {
     const file = relPathFromTarget(targetDir, res.source?.path || "unknown");
     for (const pkgEntry of res.packages || []) {
-      const pkg = pkgEntry.package?.name || "komponen";
+      const pkg = pkgEntry.package?.name || "package";
       const installed = pkgEntry.package?.version || "?";
       for (const vuln of pkgEntry.vulnerabilities || []) {
         const aliases = Array.isArray(vuln.aliases) ? vuln.aliases : [];
@@ -305,20 +305,20 @@ function normalizeOsv(rawResults, targetDir) {
         out.push({
           source_prefix: "OSV",
           fingerprint: makeFingerprint(["dependencies", file, pkg, primaryId]),
-          title: `Komponen ${pkg} (${installed}) memiliki celah keamanan ${primaryId}`,
+          title: `Component ${pkg} (${installed}) has vulnerability ${primaryId}`,
           category: "dependencies",
           severity,
           verification_status: "confirmed",
           source_tools: ["osv-scanner"],
           location: { file, start_line: 1, end_line: 1 },
           summary: sanitizeOutputText(
-            vuln.summary || vuln.details || `Paket ${pkg} versi ${installed} tercatat rentan di basis data OSV (${primaryId}).`
+            vuln.summary || vuln.details || `Package ${pkg} version ${installed} is listed as vulnerable in the OSV database (${primaryId}).`
           ),
-          impact: "Celah yang sudah diketahui pada pustaka pihak ketiga dapat dimanfaatkan penyerang jika fungsi rentannya terpanggil.",
-          redacted_evidence: sanitizeOutputText(`${pkg}@${installed} pada ${file} tercatat sebagai ${refIds.join(", ")}.`),
+          impact: "Known vulnerabilities in third-party packages can be exploited if the vulnerable function is reachable.",
+          redacted_evidence: sanitizeOutputText(`${pkg}@${installed} in ${file} matched ${refIds.join(", ")}.`),
           remediation: fixed
-            ? `Perbarui ${pkg} dari versi ${installed} ke minimal versi ${fixed}.`
-            : `Belum ada versi perbaikan tercatat untuk ${primaryId}; evaluasi penggantian paket atau batasi penggunaannya.`,
+            ? `Upgrade ${pkg} from version ${installed} to at least ${fixed}.`
+            : `No patched version is recorded yet for ${primaryId}; consider replacing the package or restricting usage.`,
           retest_status: "pending",
           retest_evidence: null,
           reference_ids: refIds
@@ -355,15 +355,15 @@ function normalizeZap(rawAlerts, targetUrl) {
     }
 
     const pluginId = String(alert.pluginId || alert.pluginid || alert.alertRef || "0");
-    const name = alert.name || alert.alert || "Temuan OWASP ZAP";
+    const name = alert.name || alert.alert || "OWASP ZAP Finding";
     const param = alert.param ? String(alert.param) : "";
     const severity = mapZapRisk(alert.riskcode, alert.riskdesc);
     const refs = [];
     if (alert.cweid && Number(alert.cweid) > 0) refs.push(`CWE-${alert.cweid}`);
     refs.push(`ZAP-${pluginId}`);
 
-    const cleanDesc = stripHtmlTags(alert.desc) || `OWASP ZAP mendeteksi ${name} pada titik akhir ${pathname}.`;
-    const cleanSolution = stripHtmlTags(alert.solution) || "Perbaiki header keamanan, validasi masukan, atau pengaturan server pada titik akhir terkait.";
+    const cleanDesc = stripHtmlTags(alert.desc) || `OWASP ZAP detected ${name} at endpoint ${pathname}.`;
+    const cleanSolution = stripHtmlTags(alert.solution) || "Tighten security headers, input validation, or server configuration on this endpoint.";
     const evidenceText = param
       ? `${pathname} (parameter: ${param})`
       : pathname;
@@ -371,15 +371,15 @@ function normalizeZap(rawAlerts, targetUrl) {
     out.push({
       source_prefix: "ZAP",
       fingerprint: makeFingerprint(["web", pluginId, pathname, param]),
-      title: sanitizeOutputText(`${name} pada ${pathname}`),
+      title: sanitizeOutputText(`${name} at ${pathname}`),
       category: "web",
       severity,
       verification_status: "confirmed",
       source_tools: ["zap"],
       location: { file: pathname, start_line: 1, end_line: 1 },
       summary: sanitizeOutputText(cleanDesc),
-      impact: "Kelemahan pada server web yang sedang berjalan dapat langsung diuji dan dimanfaatkan oleh penyerang dari luar.",
-      redacted_evidence: sanitizeOutputText(`Terdeteksi oleh OWASP ZAP (${alert.mode || "live"}) di ${evidenceText}.`),
+      impact: "Weaknesses in a running web server can be tested and exploited directly by external attackers.",
+      redacted_evidence: sanitizeOutputText(`Detected by OWASP ZAP (${alert.mode || "live"}) at ${evidenceText}.`),
       remediation: sanitizeOutputText(cleanSolution),
       retest_status: "pending",
       retest_evidence: null,

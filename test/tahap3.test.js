@@ -86,8 +86,8 @@ function startMockZapServer(targetUrl) {
               pluginId: "10098",
               name: "Cross-Domain Misconfiguration",
               riskcode: "3",
-              description: "<p>Server mengizinkan asal permintaan sembarangan dengan kredensial aktif.</p>",
-              solution: "<p>Batasi Access-Control-Allow-Origin hanya ke domain resmi.</p>",
+              description: "<p>Server allows arbitrary request origins with credentials enabled.</p>",
+              solution: "<p>Restrict Access-Control-Allow-Origin to trusted domains only.</p>",
               cweid: "942",
               url: `${targetUrl}/api/orders/101`,
               param: "Origin"
@@ -96,8 +96,8 @@ function startMockZapServer(targetUrl) {
               pluginId: "10020",
               name: "Missing Anti-clickjacking Header",
               riskcode: "2",
-              description: "Header X-Frame-Options atau CSP frame-ancestors belum dipasang.",
-              solution: "Tambahkan Content-Security-Policy frame-ancestors 'none'.",
+              description: "X-Frame-Options or CSP frame-ancestors header is missing.",
+              solution: "Add Content-Security-Policy frame-ancestors 'none'.",
               cweid: "1021",
               url: `${targetUrl}/`,
               param: ""
@@ -141,7 +141,7 @@ test("target guard blocks public domains/IPs and requires explicit confirmation 
     fs.writeFileSync(
       path.join(dir, ".aisg-live.json"),
       JSON.stringify({
-        approved_by: "Pemilik Uji",
+        approved_by: "Test Owner",
         staging_hosts: ["staging.toko-uji.internal"]
       })
     );
@@ -217,10 +217,10 @@ test("runZapScanner blocks public URLs immediately and runs dual quick/full mode
     const findingsJson = JSON.parse(fs.readFileSync(parsed.findings_json, "utf8"));
     assert.ok(findingsJson.findings.some((f) => f.finding_id.startsWith("AISG-ZAP-")));
     const md = fs.readFileSync(parsed.report_md, "utf8");
-    assert.ok(md.includes("## Blok 1: Ringkasan Status"));
-    assert.ok(md.includes("## Blok 2: Wajib Diperbaiki (Temuan Terbukti)"));
-    assert.ok(md.includes("## Blok 3: Perlu Dicek Ulang (Dugaan)"));
-    assert.ok(md.includes("## Blok 4: Catatan Pengecualian dan Riwayat"));
+    assert.ok(md.includes("## Block 1: Status Summary"));
+    assert.ok(md.includes("## Block 2: Must Fix (Confirmed Findings)"));
+    assert.ok(md.includes("## Block 3: Needs Review (Unconfirmed)"));
+    assert.ok(md.includes("## Block 4: Exceptions and Audit History"));
     assert.ok(!md.includes("<p>"));
   } finally {
     await mockZap.close();
@@ -287,7 +287,7 @@ test("OSV-Scanner stays optional when missing and deduplicates overlapping CVEs 
                   id: "GHSA-osv-extra-0001",
                   aliases: [],
                   database_specific: { severity: "HIGH" },
-                  summary: "Temuan tambahan khusus OSV"
+                  summary: "Additional finding from OSV only"
                 }
               ]
             }
@@ -325,7 +325,7 @@ test("advanced-tahap3.yaml detects webhook, race condition, public env leak, ses
   try {
     fs.writeFileSync(
       path.join(tmp, ".env.local"),
-      "NEXT_PUBLIC_STRIPE_WEBHOOK_SECRET=" + "whsec_contoh_nilai_dummy_untuk_uji_123456\n"
+      "NEXT_PUBLIC_STRIPE_WEBHOOK_SECRET=" + "whsec_example_dummy_value_for_test_123456\n"
     );
     fs.writeFileSync(
       path.join(tmp, "app.js"),
@@ -372,7 +372,7 @@ function saveClientToken(t) {
       "aisg-frontend-public-env-secret",
       "aisg-js-race-condition-balance-check"
     ]) {
-      assert.ok(hitIds.has(expectedId), `Aturan ${expectedId} seharusnya terpicu`);
+      assert.ok(hitIds.has(expectedId), `Expected rule ${expectedId} to trigger`);
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -421,7 +421,7 @@ test("MCP stdio server serves initialize, tools/list, and guarded tool calls cle
     if (obj.id === undefined) return null;
     if (responses.has(obj.id)) return Promise.resolve(responses.get(obj.id));
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Timeout menunggu respons MCP id=${obj.id}`)), 30_000);
+      const timer = setTimeout(() => reject(new Error(`Timeout waiting for MCP response id=${obj.id}`)), 30_000);
       waiters.set(obj.id, (msg) => {
         clearTimeout(timer);
         resolve(msg);
@@ -498,7 +498,7 @@ test("MCP stdio server serves initialize, tools/list, and guarded tool calls cle
       params: { name: "aisg_read_report", arguments: { targetDir: FIXTURE_DIR } }
     });
     const readData = JSON.parse(readRes.result.content[0].text);
-    assert.ok(readData.report_markdown.includes("## Blok 1: Ringkasan Status"));
+    assert.ok(readData.report_markdown.includes("## Block 1: Status Summary"));
     const rawFixtureSecret = "sk_live_tokouji_" + "1234567890abcdef1234";
     assert.ok(!readData.report_markdown.includes(rawFixtureSecret));
     assert.equal(stderrBuf.trim(), "");

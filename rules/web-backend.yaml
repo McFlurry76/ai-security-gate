@@ -2,13 +2,13 @@ rules:
   - id: aisg-js-sql-template-injection
     languages: [javascript, typescript]
     severity: ERROR
-    message: Permintaan database disusun dengan menggabungkan teks secara langsung sehingga berisiko disusupi perintah database.
+    message: Database query builds SQL text directly from dynamic strings, exposing the app to SQL injection.
     metadata:
       category: database
       cwe: CWE-89
       owasp: OWASP-A03
-      impact: Penyerang dapat membaca, mengubah, atau menghapus isi database aplikasi.
-      remediation: Gunakan parameterized query atau placeholder bawaan pustaka database, jangan tempelkan masukan pengguna langsung ke teks query.
+      impact: Attackers can read, alter, or wipe records inside your database.
+      remediation: Use parameterized queries or database library placeholders instead of concatenating user input into SQL strings.
     pattern-either:
       - pattern: $DB.query(`...${$INPUT}...`, ...)
       - pattern: $DB.query(`...${$INPUT}...`)
@@ -24,13 +24,13 @@ rules:
   - id: aisg-py-sql-fstring-injection
     languages: [python]
     severity: ERROR
-    message: Perintah database Python disusun memakai f-string atau penggabungan teks langsung sehingga rawan penyusupan database.
+    message: Python database query uses an f-string or string concatenation directly, creating a SQL injection risk.
     metadata:
       category: database
       cwe: CWE-89
       owasp: OWASP-A03
-      impact: Penyerang dapat mencuri atau merusak seluruh data pada database.
-      remediation: Pakai parameter terpisah seperti cursor.execute("SELECT ... WHERE id = %s", (user_id,)).
+      impact: Attackers can steal or modify data stored in your database.
+      remediation: Pass values as separate parameters, such as cursor.execute("SELECT ... WHERE id = %s", (user_id,)).
     pattern-either:
       - pattern: $CUR.execute(f"... {$INPUT} ...")
       - pattern: $CUR.execute("..." + $INPUT + "...")
@@ -38,13 +38,13 @@ rules:
   - id: aisg-js-command-injection
     languages: [javascript, typescript]
     severity: ERROR
-    message: Perintah sistem operasi dijalankan langsung memakai masukan yang berpotensi berasal dari luar tanpa penyaringan.
+    message: Operating system command runs directly using dynamic input that may originate from untrusted requests.
     metadata:
       category: backend_api
       cwe: CWE-78
       owasp: OWASP-A03
-      impact: Orang luar berisiko menjalankan perintah berbahaya langsung di server Anda.
-      remediation: Hindari exec atau execSync dengan teks dinamis; gunakan execFile atau spawn dengan daftar argumen terpisah yang sudah divalidasi.
+      impact: Attackers can run arbitrary shell commands directly on your server.
+      remediation: Avoid exec or execSync with dynamic strings; use execFile or spawn with a separate validated argument array.
     pattern-either:
       - pattern: exec(`... ${$INPUT} ...`, ...)
       - pattern: execSync(`... ${$INPUT} ...`, ...)
@@ -54,13 +54,13 @@ rules:
   - id: aisg-py-command-injection
     languages: [python]
     severity: ERROR
-    message: Perintah shell dijalankan langsung dengan shell aktif atau penggabungan teks dinamis.
+    message: Operating system shell command executes directly with shell enabled or dynamic string interpolation.
     metadata:
       category: backend_api
       cwe: CWE-78
       owasp: OWASP-A03
-      impact: Penyerang dapat mengambil alih server melalui perintah sistem.
-      remediation: Gunakan subprocess.run dengan daftar argumen tanpa shell=True.
+      impact: Attackers can take full control of your server via system commands.
+      remediation: Use subprocess.run with an argument list and shell=False.
     pattern-either:
       - pattern: os.system(...)
       - pattern: subprocess.run(..., shell=True, ...)
@@ -69,13 +69,13 @@ rules:
   - id: aisg-js-ssrf-request-url
     languages: [javascript, typescript]
     severity: ERROR
-    message: Server mengambil alamat tujuan langsung dari masukan permintaan pengguna tanpa membatasi daftar alamat yang diizinkan.
+    message: Server makes outbound HTTP requests to a URL taken directly from user input without allowlist validation.
     metadata:
       category: web
       cwe: CWE-918
       owasp: OWASP-A10
-      impact: Penyerang dapat memaksa server menembak layanan internal atau mencuri metadata rahasia server.
-      remediation: Batasi alamat tujuan hanya ke daftar domain yang diizinkan dan tolak alamat jaringan pribadi atau lokal.
+      impact: Attackers can force your server to probe internal services or steal cloud metadata secrets.
+      remediation: Restrict target hosts to an explicit domain allowlist and block loopback or private network IP ranges.
     pattern-either:
       - pattern: fetch($REQ.body.$FIELD, ...)
       - pattern: fetch($REQ.query.$FIELD, ...)
@@ -85,13 +85,13 @@ rules:
   - id: aisg-js-path-traversal
     languages: [javascript, typescript]
     severity: ERROR
-    message: Server membuka atau mengirim file memakai jalur langsung dari permintaan pengguna tanpa memastikan file tetap berada di dalam folder aman.
+    message: Server reads or sends a file using an unchecked request path without confining access inside a safe directory.
     metadata:
       category: backend_api
       cwe: CWE-22
       owasp: OWASP-A01
-      impact: Penyerang dapat membaca file sensitif di server dengan menaikkan jalur folder.
-      remediation: Gunakan nama file yang aman, terapkan path.basename atau periksa agar jalur hasil resolve tetap diawali folder tujuan yang sah.
+      impact: Attackers can read sensitive server files by traversing parent directories.
+      remediation: Sanitize filenames with path.basename and verify the resolved real path stays inside the intended base directory.
     pattern-either:
       - pattern: fs.readFile($REQ.params.$P, ...)
       - pattern: fs.readFileSync($REQ.params.$P, ...)
@@ -103,13 +103,13 @@ rules:
   - id: aisg-js-cors-wildcard-credentials
     languages: [javascript, typescript]
     severity: WARNING
-    message: Pengaturan CORS membuka akses untuk semua situs sekaligus mengizinkan pengiriman cookie atau kredensial masuk.
+    message: CORS configuration allows any origin wildcard while permitting cookies or credentials to be sent.
     metadata:
       category: web
       cwe: CWE-942
       owasp: OWASP-A05
-      impact: Situs luar berbahaya dapat melakukan permintaan atas nama pengguna yang sedang login.
-      remediation: Tetapkan daftar domain asal yang sah secara eksplisit, jangan memakai tanda bintang bersama credentials true.
+      impact: Untrusted external websites can send authenticated requests on behalf of logged-in users.
+      remediation: Configure an explicit allowlist of trusted origins instead of combining wildcard origin with credentials true.
     pattern: |
       cors({
         ...,

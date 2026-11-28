@@ -49,18 +49,18 @@ function loadAiFindings(aiFilePath) {
 function printHelp() {
   console.log(`AiSG (AI Security Gate) v1.0.0
 
-Penggunaan:
+Usage:
   aisg check-tools [--sast-engine opengrep|semgrep] [--json]
-  aisg setup [--yes] [--dry-run] [--include-tahap3] [--tools osv-scanner,zap] [--sast-engine opengrep|semgrep]
-  aisg install-plugin [--target <folder-plugin>] [--yes] [--dry-run] [--json]
-  aisg init-ci <folder-proyek> [--force] [--yes] [--dry-run] [--json]
-  aisg scan <folder-proyek> [--ai-findings <file.json>] [--out <folder>] [--rules <folder>] [--sast-engine opengrep|semgrep] [--skip-osv] [--github-summary] [--date YYYY-MM-DD] [--json]
-  aisg scan-live <url-lokal-atau-staging> [--target <folder-proyek>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--out <folder>] [--date YYYY-MM-DD] [--json]
-  aisg fix-plan <folder-proyek> [--findings <findings.json>] [--fix-mode strict|balanced|auto] [--decisions <file.json>] [--out <folder>] [--json]
-  aisg verify-fix <folder-proyek> [--findings <findings.json>] [--target-url <url>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--endpoint-checks <file.json>] [--allow-project-test] [--github-summary] [--out <folder>] [--date YYYY-MM-DD] [--json]
-  aisg history <folder-proyek> [--json]
-  aisg gate <folder-proyek> --findings <findings.json> [--date YYYY-MM-DD] [--out <folder>] [--json]
-  aisg report --findings <findings.json> [--target <folder-proyek>] [--out <folder>] [--date YYYY-MM-DD]
+  aisg setup [--yes] [--dry-run] [--include-optional] [--tools osv-scanner,zap] [--sast-engine opengrep|semgrep]
+  aisg install-plugin [--target <plugin-folder>] [--yes] [--dry-run] [--json]
+  aisg init-ci <project-folder> [--force] [--yes] [--dry-run] [--json]
+  aisg scan <project-folder> [--ai-findings <file.json>] [--out <folder>] [--rules <folder>] [--sast-engine opengrep|semgrep] [--skip-osv] [--github-summary] [--date YYYY-MM-DD] [--json]
+  aisg scan-live <local-or-staging-url> [--target <project-folder>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--out <folder>] [--date YYYY-MM-DD] [--json]
+  aisg fix-plan <project-folder> [--findings <findings.json>] [--fix-mode strict|balanced|auto] [--decisions <file.json>] [--out <folder>] [--json]
+  aisg verify-fix <project-folder> [--findings <findings.json>] [--target-url <url>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--endpoint-checks <file.json>] [--allow-project-test] [--github-summary] [--out <folder>] [--date YYYY-MM-DD] [--json]
+  aisg history <project-folder> [--json]
+  aisg gate <project-folder> --findings <findings.json> [--date YYYY-MM-DD] [--out <folder>] [--json]
+  aisg report --findings <findings.json> [--target <project-folder>] [--out <folder>] [--date YYYY-MM-DD]
 `);
 }
 
@@ -71,22 +71,22 @@ async function handleCheckTools(flags) {
     console.log(JSON.stringify(res, null, 2));
   } else {
     if (res.complete) {
-      console.log(`Semua alat wajib lengkap (mesin kode: ${res.sastEngine}, gitleaks, trivy).`);
+      console.log(`All required tools are ready (code engine: ${res.sastEngine}, gitleaks, trivy).`);
       for (const [id, info] of Object.entries(res.tools)) {
         console.log(`- ${id}: ${info.version} (${info.path})`);
       }
     } else {
-      console.log(`Alat wajib belum lengkap. Alat yang belum ada: ${res.missing.join(", ")}`);
+      console.log(`Missing required tools: ${res.missing.join(", ")}`);
       for (const id of res.missing) {
         console.log(`- ${id}: ${res.tools[id].installHint}`);
       }
     }
-    console.log("Alat tambahan (opsional Tahap 3):");
+    console.log("Optional tools (dependency database and live testing):");
     for (const [id, info] of Object.entries(res.optionalTools || {})) {
       if (info.installed) {
         console.log(`- ${id}: ${info.version} (${info.path})`);
       } else {
-        console.log(`- ${id}: belum terpasang (${info.installHint})`);
+        console.log(`- ${id}: not installed (${info.installHint})`);
       }
     }
   }
@@ -102,7 +102,7 @@ async function handleSetup(flags) {
   });
 
   let optionalRes = null;
-  if (flags["include-tahap3"] || typeof flags.tools === "string") {
+  if (flags["include-optional"] || flags["include-tahap3"] || typeof flags.tools === "string") {
     const toolIds = typeof flags.tools === "string"
       ? flags.tools.split(",").map((s) => s.trim()).filter(Boolean)
       : ["osv-scanner", "zap"];
@@ -117,32 +117,32 @@ async function handleSetup(flags) {
     console.log(JSON.stringify(optionalRes ? { ...res, optional: optionalRes } : res, null, 2));
   } else {
     if (res.alreadyComplete) {
-      console.log("Seluruh alat wajib sudah terpasang lengkap.");
+      console.log("All required tools are already installed.");
     } else if (res.dryRun || res.requiresApproval) {
-      console.log("Rencana pemasangan alat wajib:");
+      console.log("Planned required tool installation steps:");
       for (const step of res.plannedSteps || []) {
         console.log(`- ${step.id}: ${step.command}`);
       }
       if (res.message) console.log(res.message);
     } else if (res.ok) {
-      console.log("Seluruh alat wajib berhasil disiapkan.");
+      console.log("All required tools were installed successfully.");
     } else {
-      console.log(res.message || "Sebagian alat wajib belum berhasil dipasang.");
+      console.log(res.message || "Some required tools could not be installed automatically.");
     }
 
     if (optionalRes) {
       if (optionalRes.alreadyComplete) {
-        console.log("Alat tambahan yang diminta sudah terpasang.");
+        console.log("Requested optional tools are already installed.");
       } else if (optionalRes.dryRun || optionalRes.requiresApproval) {
-        console.log("Rencana pemasangan alat tambahan (opsional):");
+        console.log("Planned optional tool installation steps:");
         for (const step of optionalRes.plannedSteps || []) {
           console.log(`- ${step.id}: ${step.command}`);
         }
         if (optionalRes.message) console.log(optionalRes.message);
       } else if (optionalRes.ok) {
-        console.log("Alat tambahan berhasil disiapkan.");
+        console.log("Requested optional tools were installed successfully.");
       } else {
-        console.log(optionalRes.message || "Sebagian alat tambahan belum berhasil dipasang.");
+        console.log(optionalRes.message || "Some optional tools could not be installed automatically.");
       }
     }
   }
@@ -155,7 +155,7 @@ async function handleSetup(flags) {
 async function handleScan(positionals, flags) {
   const targetDir = path.resolve(positionals[0] || ".");
   if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
-    console.error(`Folder proyek tidak ditemukan: ${targetDir}`);
+    console.error(`Target project directory not found: ${targetDir}`);
     process.exitCode = 1;
     return;
   }
@@ -165,15 +165,15 @@ async function handleScan(positionals, flags) {
   if (!toolCheck.complete) {
     const errPayload = {
       gate_status: "BLOCKED",
-      error: "Alat wajib belum lengkap",
+      error: "Required security tools are missing",
       missing_tools: toolCheck.missing,
       tools: toolCheck.tools
     };
     if (flags.json) {
       console.log(JSON.stringify(errPayload, null, 2));
     } else {
-      console.error(`Audit dibatalkan: alat wajib belum lengkap (${toolCheck.missing.join(", ")}).`);
-      console.error("Jalankan `aisg setup` (dengan persetujuan Anda) atau pasang manual terlebih dahulu.");
+      console.error(`Audit aborted: required security tools missing (${toolCheck.missing.join(", ")}).`);
+      console.error("Run `aisg setup` (with your approval) or install them manually first.");
     }
     process.exitCode = 1;
     return;
@@ -239,15 +239,15 @@ async function handleScan(positionals, flags) {
         )
       );
     } else {
-      const label = gateResult.gate_status === "PASSED" ? "LOLOS" : "DIBLOKIR";
-      console.log(`Status Gerbang AiSG: ${label}`);
+      const label = gateResult.gate_status === "PASSED" ? "PASSED" : "BLOCKED";
+      console.log(`AiSG Gate Status: ${label}`);
       if (gateResult.block_reasons.length > 0) {
         for (const r of gateResult.block_reasons) {
-          console.log(`- Alasan: ${r}`);
+          console.log(`- Reason: ${r}`);
         }
       }
-      console.log(`Laporan JSON: ${written.findingsJsonPath}`);
-      console.log(`Laporan Manusia (4 Blok): ${written.reportMdPath}`);
+      console.log(`JSON Findings: ${written.findingsJsonPath}`);
+      console.log(`Human Report (4 Blocks): ${written.reportMdPath}`);
     }
 
     process.exitCode = gateResult.gate_status === "PASSED" ? 0 : 2;
@@ -259,14 +259,14 @@ async function handleScan(positionals, flags) {
 async function handleScanLive(positionals, flags) {
   const targetUrl = positionals[0];
   if (!targetUrl) {
-    console.error("Wajib menyertakan URL lokal atau staging, misalnya: aisg scan-live http://127.0.0.1:3000");
+    console.error("You must provide a local or staging URL, for example: aisg scan-live http://127.0.0.1:3000");
     process.exitCode = 1;
     return;
   }
 
   const targetDir = flags.target ? path.resolve(flags.target) : null;
   if (targetDir && (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory())) {
-    console.error(`Folder proyek target tidak ditemukan: ${targetDir}`);
+    console.error(`Target project directory not found: ${targetDir}`);
     process.exitCode = 1;
     return;
   }
@@ -303,7 +303,7 @@ async function handleScanLive(positionals, flags) {
           )
         );
       } else {
-        console.error(`Uji hidup diblokir pagar pengaman: ${zapRes.error}`);
+        console.error(`Live test blocked by safety guardrail: ${zapRes.error}`);
       }
       process.exitCode = 2;
       return;
@@ -370,14 +370,14 @@ async function handleScanLive(positionals, flags) {
         )
       );
     } else {
-      const label = gateResult.gate_status === "PASSED" ? "LOLOS" : "DIBLOKIR";
-      console.log(`Status Uji Hidup AiSG (${mode}): ${label}`);
-      if (zapRes.error) console.log(`- Catatan ZAP: ${zapRes.error}`);
+      const label = gateResult.gate_status === "PASSED" ? "PASSED" : "BLOCKED";
+      console.log(`AiSG Live Test Status (${mode}): ${label}`);
+      if (zapRes.error) console.log(`- ZAP Note: ${zapRes.error}`);
       for (const r of gateResult.block_reasons) {
-        console.log(`- Alasan: ${r}`);
+        console.log(`- Reason: ${r}`);
       }
-      console.log(`Laporan JSON: ${written.findingsJsonPath}`);
-      console.log(`Laporan Manusia (4 Blok): ${written.reportMdPath}`);
+      console.log(`JSON Findings: ${written.findingsJsonPath}`);
+      console.log(`Human Report (4 Blocks): ${written.reportMdPath}`);
     }
 
     process.exitCode = gateResult.gate_status === "PASSED" ? 0 : 2;
@@ -389,7 +389,7 @@ async function handleScanLive(positionals, flags) {
 async function handleGateOrReport(command, positionals, flags) {
   const findingsFile = flags.findings;
   if (!findingsFile || !fs.existsSync(path.resolve(findingsFile))) {
-    console.error("Wajib menyertakan --findings <file-findings.json> yang valid.");
+    console.error("You must provide a valid --findings <findings.json> path.");
     process.exitCode = 1;
     return;
   }
@@ -414,13 +414,13 @@ async function handleGateOrReport(command, positionals, flags) {
     if (flags.json) {
       console.log(JSON.stringify({ gate_status: gateResult.gate_status, report_md: written.reportMdPath, findings_json: written.findingsJsonPath }, null, 2));
     } else {
-      console.log(`Status Gerbang AiSG: ${gateResult.gate_status === "PASSED" ? "LOLOS" : "DIBLOKIR"}`);
-      console.log(`Laporan diperbarui di: ${written.reportMdPath}`);
+      console.log(`AiSG Gate Status: ${gateResult.gate_status === "PASSED" ? "PASSED" : "BLOCKED"}`);
+      console.log(`Updated report saved at: ${written.reportMdPath}`);
     }
   } else if (flags.json) {
     console.log(JSON.stringify({ gate_status: gateResult.gate_status, block_reasons: gateResult.block_reasons, counts: gateResult.counts, exceptions: gateResult.exceptions }, null, 2));
   } else {
-    console.log(`Status Gerbang AiSG: ${gateResult.gate_status === "PASSED" ? "LOLOS" : "DIBLOKIR"}`);
+    console.log(`AiSG Gate Status: ${gateResult.gate_status === "PASSED" ? "PASSED" : "BLOCKED"}`);
     for (const r of gateResult.block_reasons) {
       console.log(`- ${r}`);
     }
@@ -432,7 +432,7 @@ async function handleGateOrReport(command, positionals, flags) {
 async function handleFixPlan(positionals, flags) {
   const targetDir = path.resolve(positionals[0] || flags.target || ".");
   if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
-    console.error(`Folder proyek tidak ditemukan: ${targetDir}`);
+    console.error(`Target project directory not found: ${targetDir}`);
     process.exitCode = 1;
     return;
   }
@@ -441,7 +441,7 @@ async function handleFixPlan(positionals, flags) {
     ? path.resolve(flags.findings)
     : findLatestReportFile(targetDir, "findings.json");
   if (!findingsFile || !fs.existsSync(findingsFile)) {
-    console.error("Belum ada findings.json untuk proyek ini. Jalankan `aisg scan` terlebih dahulu.");
+    console.error("No findings.json found for this project yet. Run `aisg scan` first.");
     process.exitCode = 1;
     return;
   }
@@ -480,7 +480,7 @@ async function handleFixPlan(positionals, flags) {
     );
   } else {
     console.log(renderFixPreviewMarkdown(plan));
-    console.log(`Rencana perbaikan disimpan di: ${written.planMdPath}`);
+    console.log(`Remediation plan saved at: ${written.planMdPath}`);
   }
   process.exitCode = 0;
 }
@@ -488,7 +488,7 @@ async function handleFixPlan(positionals, flags) {
 async function handleVerifyFix(positionals, flags) {
   const targetDir = path.resolve(positionals[0] || flags.target || ".");
   if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
-    console.error(`Folder proyek tidak ditemukan: ${targetDir}`);
+    console.error(`Target project directory not found: ${targetDir}`);
     process.exitCode = 1;
     return;
   }
@@ -497,7 +497,7 @@ async function handleVerifyFix(positionals, flags) {
     ? path.resolve(flags.findings)
     : findLatestReportFile(targetDir, "findings.json");
   if (!findingsFile || !fs.existsSync(findingsFile)) {
-    console.error("Belum ada findings.json sebelum perbaikan. Jalankan `aisg scan` terlebih dahulu.");
+    console.error("No pre-fix findings.json found for this project yet. Run `aisg scan` first.");
     process.exitCode = 1;
     return;
   }
@@ -535,14 +535,14 @@ async function handleVerifyFix(positionals, flags) {
   if (flags.json) {
     console.log(JSON.stringify(res, null, 2));
   } else {
-    console.log(`Hasil Tes Ulang AiSG: ${res.gate_status === "PASSED" ? "LOLOS" : "DIBLOKIR"}`);
-    console.log(`- Terbukti selesai: ${res.verified_fixed.length}`);
-    console.log(`- Belum terbukti / masih terbuka: ${res.unproven_or_remaining.length}`);
-    console.log(`- Anti-regresi aman: ${res.anti_regression.ok ? "Ya" : "Tidak"}`);
+    console.log(`AiSG Re-Test Result: ${res.gate_status === "PASSED" ? "PASSED" : "BLOCKED"}`);
+    console.log(`- Verified fixed: ${res.verified_fixed.length}`);
+    console.log(`- Remaining open or unproven: ${res.unproven_or_remaining.length}`);
+    console.log(`- Anti-regression clean: ${res.anti_regression.ok ? "Yes" : "No"}`);
     for (const r of res.block_reasons) {
-      console.log(`- Alasan Blokir: ${r}`);
+      console.log(`- Block Reason: ${r}`);
     }
-    console.log(`Laporan diperbarui di: ${res.report_md}`);
+    console.log(`Updated report saved at: ${res.report_md}`);
   }
   process.exitCode = res.gate_status === "PASSED" ? 0 : 2;
 }

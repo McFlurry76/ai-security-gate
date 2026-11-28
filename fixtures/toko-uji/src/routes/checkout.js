@@ -1,4 +1,4 @@
-// Contoh rute pembayaran untuk mengetes deteksi manipulasi harga dan jumlah.
+// Sample checkout route for testing detection of client-trusted price and quantity manipulation.
 export function registerCheckoutRoutes(app, db) {
   app.post("/api/checkout", async (req, res) => {
     const { items, totalAmount, discount } = req.body;

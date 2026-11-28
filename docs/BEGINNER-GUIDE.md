@@ -1,0 +1,118 @@
+# AiSG Beginner Guide (Plain Language)
+
+This guide explains how **AiSG** (AI Security Gate) works in everyday language so anyone can verify an AI-built app before sharing it with real users.
+
+---
+
+## 1. What Does AiSG Do?
+
+When AI tools build a website or online store for you, the app can look polished while hiding dangerous mistakes, such as leaked payment keys, buyers reading someone else's order history, or shoppers changing prices from the browser.
+
+AiSG acts like a **pre-launch security checkpoint**:
+- Checks source code patterns (**Opengrep**).
+- Hunts for leftover passwords, tokens, and API secrets (**Gitleaks**).
+- Checks third-party packages and server/Docker settings (**Trivy**, plus optional **OSV-Scanner**).
+- Optionally tests a locally running server safely (**OWASP ZAP**).
+- Uses a two-agent review for business logic flaws: **AI Hunter** proposes issues with exact code lines, and an independent **AI Verifier** tries to disprove false alarms so you are not flooded with noise.
+
+---
+
+## 2. First-Time Setup
+
+### Prerequisite
+Install **Node.js 20 or newer** from `nodejs.org`.
+
+### Step A: Check Scanners
+Open a terminal inside the AiSG folder and run:
+
+```bash
+node src/cli.js check-tools
+```
+
+If `Opengrep`, `Gitleaks`, or `Trivy` is missing, run the guided setup (it always asks for your permission first):
+
+```bash
+node src/cli.js setup
+```
+
+### Step B: Install as an Antigravity Plugin (Optional, 1 Step)
+If you use Antigravity and want AI + MCP button support:
+
+```bash
+node src/cli.js install-plugin
+```
+
+AiSG shows the destination directory and waits for your confirmation before copying files.
+
+---
+
+## 3. Running Your First Audit
+
+Scan any project folder safely without executing its code:
+
+```bash
+node src/cli.js scan "/path/to/your-project"
+```
+
+Or in Antigravity, simply ask: **"Audit security of this project with AiSG"**.
+
+AiSG saves two report files in a separate central folder (`~/.aisg/reports/<project-name>/`):
+- `REPORT.md`: a 4-block human-friendly report.
+- `findings.json`: machine-readable findings used for re-testing and gate checks.
+
+Raw secret keys are automatically redacted so sharing a report never exposes real passwords.
+
+---
+
+## 4. Reading the 4-Block Report
+
+Open `REPORT.md` from top to bottom:
+
+1. **Block 1 (Status Summary):**
+   - **PASSED:** No confirmed Critical or High findings remain open.
+   - **BLOCKED:** One or more confirmed Critical or High flaws remain open, or a mandatory scanner failed. Fix issues before launching.
+2. **Block 2 (Must Fix):** Proven vulnerabilities backed by scanner evidence or AI Verifier checks, along with clear remediation guidance.
+3. **Block 3 (Needs Review):** Suspected risks that need manual verification or live testing before deciding.
+4. **Block 4 (Exceptions & History):** Temporary exceptions (with expiration dates), past audit history, and anti-regression re-test logs.
+
+---
+
+## 5. Safe AI-Assisted Fixes & Re-Testing
+
+When asking AI to fix findings:
+- Keep the default **Balanced Mode (`balanced`)**: low-risk fixes can proceed, while sensitive areas (login, permissions, prices, cart, coupons, payments, database queries, and secret files) **always pause for your explicit approval** after showing a plain-language preview (`fix-plan`).
+- Always verify after applying fixes so AiSG proves the vulnerability is gone and nothing new broke:
+
+```bash
+node src/cli.js verify-fix "/path/to/your-project"
+```
+
+---
+
+## 6. Time-Bound Temporary Waivers
+
+If a finding cannot be fixed right away for an urgent business reason, add `.aisg-exceptions.json` in your project root (see `templates/exceptions/.aisg-exceptions.example.json`) with four required fields: finding ID or fingerprint, reason, approver name, and expiration date (`YYYY-MM-DD`).
+
+Once `expires_at` passes, AiSG **automatically revokes the waiver** and blocks the gate again.
+
+---
+
+## 7. Tracking History & Enabling GitHub Checks
+
+- **View security progress over time:**
+  ```bash
+  node src/cli.js history "/path/to/your-project"
+  ```
+- **Enable automated GitHub Pull Request protection:**
+  ```bash
+  node src/cli.js init-ci "/path/to/your-project"
+  ```
+  Also merge the rules from `templates/gitignore/.aisg.gitignore.example` into your `.gitignore` so `.env` files and private keys are never committed.
+
+---
+
+## 8. Non-Negotiable Safety Rules
+
+1. **Never push `.env`, passwords, or private keys to Git.**
+2. **Never run `scan-live` against public or production websites.** Restrict live tests strictly to `localhost`, `127.0.0.1`, or your explicitly approved private staging host.
+3. **Never mark a finding fixed without passing `verify-fix` evidence.**

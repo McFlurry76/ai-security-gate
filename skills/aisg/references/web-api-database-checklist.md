@@ -1,38 +1,38 @@
-# Daftar Periksa Web, Backend/API, Database, Frontend, dan Infrastruktur
+# Web, Backend/API, Database, Frontend, and Infrastructure Checklist
 
-Gunakan daftar periksa ini untuk menemukan celah logika dan izin akses yang tidak terlihat oleh pemindai pola kode.
+Use this checklist to spot logic and access-control flaws that pattern scanners alone cannot verify.
 
-## 1. Autentikasi dan Sesi Masuk
-- Setiap rute privat atau admin wajib memeriksa sesi atau token masuk di server sebelum menjalankan aksi.
-- Penandatanganan token (seperti JWT) wajib mengambil kunci dari variabel lingkungan server, memverifikasi tanda tangan dengan algoritma yang ditetapkan (bukan `none` dan bukan `decode` saja), dan memeriksa waktu kedaluwarsa (`exp`).
-- Kata sandi wajib diolah memakai fungsi hash khusus kata sandi (`bcrypt`, `argon2`, atau `scrypt`), bukan `md5` atau `sha1`, dan tidak pernah dikembalikan dalam respons API atau log.
-- Token reset kata sandi wajib acak, berumur singkat, sekali pakai, dan terikat pada satu akun.
-- Titik masuk login, pendaftaran, lupa kata sandi, dan OTP perlu pembatasan jumlah percobaan.
+## 1. Authentication and Sessions
+- Every private or admin route must verify session or token validity on the server before performing any action.
+- Token signing (such as JWT) must read keys strictly from server environment variables, enforce an explicit safe algorithm (never `none`, never raw `decode` alone), and check expiration (`exp`).
+- Passwords must be hashed with slow password-hashing algorithms (`bcrypt`, `argon2`, or `scrypt`), never `md5` or `sha1`, and never returned in API responses or logs.
+- Password reset tokens must be cryptographically random, short-lived, single-use, and bound to one account.
+- Login, signup, password reset, and OTP routes should enforce rate limiting.
 
-## 2. Otorisasi, Izin Akses, dan IDOR
-- **Kepemilikan objek (IDOR):** Setiap rute yang menerima ID pesanan, pengguna, dokumen, alamat, atau transaksi wajib memeriksa apakah data tersebut benar milik akun yang sedang masuk (`record.userId === req.user.id`), kecuali akun adalah admin sah.
-- **Hak akses admin:** Pemeriksaan peran (`admin`, `staff`) wajib ditegakkan di server pada setiap titik akhir admin, bukan hanya menyembunyikan tombol menu di tampilan browser.
-- **Isolasi multi-pengguna/tenant:** Pencarian daftar, ekspor data, atau pembaruan massal harus membatasi hasil sesuai pemilik yang sah.
+## 2. Authorization, Access Control, and IDOR
+- **Object ownership (IDOR):** Every route accepting an order, user, document, address, or transaction ID must verify ownership on the server (`record.userId === req.user.id`) unless the caller is an authorized admin.
+- **Admin privileges:** Role checks (`admin`, `staff`) must be enforced on every server endpoint, not only by hiding UI buttons in the browser.
+- **Multi-tenant isolation:** Listing queries, exports, and bulk updates must scope results to the authenticated owner or tenant.
 
-## 3. Database dan Masukan Pengguna
-- Seluruh permintaan database harus memakai parameterized query atau ORM yang aman, tidak menempelkan masukan pengguna ke teks SQL atau metode raw unsafe.
-- Hindari menerima nama kolom sortir, nama tabel, atau filter mentah langsung dari pengguna tanpa daftar nilai yang diizinkan.
-- File cadangan database, file `.env`, atau kredensial database tidak boleh dapat diakses dari folder publik web.
+## 3. Database Queries and User Input
+- Use parameterized queries or safe ORM methods everywhere; never concatenate user input into SQL text or unsafe raw methods.
+- Reject arbitrary sort columns, table names, or raw filters from requests unless validated against a strict allowlist.
+- Database backups, `.env` files, or credentials must never be accessible inside web-served public folders.
 
-## 4. Tampilan Depan (Frontend) dan Pengaturan Web
-- Variabel rahasia server tidak boleh memakai awalan publik framework (`NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`).
-- Hindari merender masukan pengguna sebagai HTML mentah (`dangerouslySetInnerHTML`, `innerHTML`, `document.write`).
-- Hindari menyimpan token autentikasi sensitif di `localStorage` jika tersedia cookie `HttpOnly`, `Secure`, dan `SameSite`.
-- Pengaturan CORS tidak boleh menggabungkan `origin: "*"` atau memantulkan `Origin` sembarangan bersama `credentials: true`.
-- Pengambilan URL dari luar oleh server (SSRF) wajib membatasi domain tujuan dan memblokir alamat IP jaringan internal/lokal.
+## 4. Frontend and Web Configuration
+- Server secrets must never use client-exposed prefixes (`NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`).
+- Avoid inserting untrusted input into raw HTML sinks (`dangerouslySetInnerHTML`, `innerHTML`, `document.write`).
+- Prefer `HttpOnly`, `Secure`, and `SameSite` cookies over `localStorage` or `sessionStorage` for sensitive auth tokens.
+- CORS must never combine wildcard/reflected arbitrary origins with `credentials: true`.
+- Server-side outbound fetches (SSRF) must enforce allowed domain lists and reject loopback/private IP targets.
 
-## 5. Infrastruktur dan Server
-- Wadah Docker sebaiknya tidak berjalan sebagai pengguna `root` jika tidak dibutuhkan dan tidak menyalin file `.env` atau kunci rahasia ke dalam image.
-- Titik debug, panel admin internal, atau dokumentasi API sensitif tidak boleh dibiarkan terbuka tanpa autentikasi di lingkungan produksi.
-- Cookie sesi wajib memakai `HttpOnly`, `Secure` (di produksi), dan `SameSite` yang tepat agar tidak bisa dibaca skrip atau disalahgunakan lintas situs.
+## 5. Infrastructure and Server Hardening
+- Docker containers should avoid running as `root` when unneeded and must never bake `.env` files or private keys into images.
+- Debug endpoints, internal admin panels, or sensitive API specs must not remain exposed without authentication in production.
+- Production session cookies must enforce `HttpOnly`, `Secure`, and strict/lax `SameSite` flags.
 
-## 6. Hak Akses Minimum Database, Cadangan, dan Pemisahan Lingkungan
-- Akun database yang dipakai aplikasi berjalan wajib memiliki hak akses minimum (least privilege) sesuai kebutuhan aplikasi, bukan akun admin super (`postgres`, `root`, atau pemilik penuh server database).
-- Kredensial dan instance database untuk pengembangan (development), uji coba (staging), dan produksi wajib terpisah sepenuhnya.
-- File cadangan database (`.sql`, `.dump`, arsip backup) wajib terenkripsi atau tersimpan di lokasi privat di luar folder web publik.
-- Pemeriksaan AI pada tahap ini hanya membaca kode sumber dan pengaturan konfigurasi secara pasif; jangan pernah terhubung langsung ke database produksi.
+## 6. Database Least Privilege, Backups, and Environment Separation
+- Application database accounts should use least-privilege permissions needed by the app rather than superuser accounts (`postgres`, `root`, or cluster admin).
+- Development, staging, and production databases and credentials must be strictly isolated.
+- Database dumps (`.sql`, `.dump`, backup archives) must remain encrypted and stored privately outside web-accessible paths.
+- Passive AI database checks only inspect source code and config files and must never connect directly to production databases.

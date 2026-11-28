@@ -24,7 +24,7 @@ async function runEndpointChecks(endpointChecks = [], { targetDir = null, confir
       results.set(check.finding_id, {
         finding_id: check.finding_id,
         passed: false,
-        evidence: `Diblokir pagar pengaman URL: ${guard.reason}`
+        evidence: `Blocked by URL safety guardrail: ${guard.reason}`
       });
       continue;
     }
@@ -43,14 +43,14 @@ async function runEndpointChecks(endpointChecks = [], { targetDir = null, confir
         passed,
         status: res.status,
         evidence: passed
-          ? `Tes akses ${check.method || "GET"} ${new URL(guard.normalizedUrl).pathname} mengembalikan HTTP ${res.status} sesuai aturan aman.`
-          : `Tes akses ${check.method || "GET"} ${new URL(guard.normalizedUrl).pathname} mengembalikan HTTP ${res.status}, diharapkan ${expected.join("/")}.`
+          ? `Access check ${check.method || "GET"} ${new URL(guard.normalizedUrl).pathname} returned HTTP ${res.status} as expected.`
+          : `Access check ${check.method || "GET"} ${new URL(guard.normalizedUrl).pathname} returned HTTP ${res.status}, expected ${expected.join("/")}.`
       });
     } catch (err) {
       results.set(check.finding_id, {
         finding_id: check.finding_id,
         passed: false,
-        evidence: `Gagal menghubungi titik akhir uji: ${err.message}`
+        evidence: `Failed to reach test endpoint: ${err.message}`
       });
     }
   }
@@ -58,7 +58,7 @@ async function runEndpointChecks(endpointChecks = [], { targetDir = null, confir
 }
 
 /**
- * Menjalankan tes ulang nyata terhadap temuan sebelumnya dan menolak status selesai tanpa bukti.
+ * Runs real re-scans against previous findings and rejects unproven fixed claims.
  */
 export async function verifyFixesAndRetest({
   targetDir,
@@ -89,7 +89,7 @@ export async function verifyFixesAndRetest({
   });
 
   if (!toolCheck.complete) {
-    throw new Error(`Alat wajib belum lengkap untuk tes ulang: ${toolCheck.missing.join(", ")}`);
+    throw new Error(`Required security tools missing for re-test: ${toolCheck.missing.join(", ")}`);
   }
 
   const prevFindings = Array.isArray(previousFindingsData)
@@ -161,15 +161,15 @@ export async function verifyFixesAndRetest({
           verifiedFixedHistory.push({
             ...prev,
             retest_status: "fixed_verified",
-            retest_evidence: sanitizeOutputText(`Terverifikasi tes akses langsung (${now.toISOString()}): ${epCheck.evidence}`)
+            retest_evidence: sanitizeOutputText(`Verified by live access check (${now.toISOString()}): ${epCheck.evidence}`)
           });
         } else {
           recheckedItems.push({
             ...prev,
             retest_status: "pending",
             retest_evidence: epCheck
-              ? sanitizeOutputText(`Tes akses gagal membuktikan perbaikan: ${epCheck.evidence}`)
-              : sanitizeOutputText("Menunggu tes akses langsung atau verifikasi ulang independen (klaim selesai tanpa bukti ditolak).")
+              ? sanitizeOutputText(`Access check failed to confirm the fix: ${epCheck.evidence}`)
+              : sanitizeOutputText("Waiting for a live endpoint check or independent verification (unproven fixed claims are rejected).")
           });
         }
         continue;
@@ -181,14 +181,14 @@ export async function verifyFixesAndRetest({
           recheckedItems.push({
             ...prev,
             retest_status: "pending",
-            retest_evidence: sanitizeOutputText(`Pemindai statis bersih, tetapi tes akses gagal: ${epCheck.evidence}`)
+            retest_evidence: sanitizeOutputText(`Static scanners passed, but the access check failed: ${epCheck.evidence}`)
           });
         } else {
           verifiedFixedHistory.push({
             ...prev,
             retest_status: "fixed_verified",
             retest_evidence: sanitizeOutputText(
-              `Terverifikasi bersih pada ${now.toISOString()} menggunakan ${machineSources.join(", ")}${epCheck ? ` dan ${epCheck.evidence}` : ""}.`
+              `Verified clean on ${now.toISOString()} using ${machineSources.join(", ")}${epCheck ? ` and ${epCheck.evidence}` : ""}.`
             )
           });
         }
@@ -196,7 +196,7 @@ export async function verifyFixesAndRetest({
         recheckedItems.push({
           ...prev,
           retest_status: "pending",
-          retest_evidence: sanitizeOutputText("Sebagian alat pemindai belum selesai bersih pada tes ulang ini.")
+          retest_evidence: sanitizeOutputText("One or more scanners did not complete cleanly during this re-test.")
         });
       }
     }
@@ -223,16 +223,16 @@ export async function verifyFixesAndRetest({
       gateResult.gate_status = "BLOCKED";
       if (!antiRegression.security_regression.ok) {
         gateResult.block_reasons.push(
-          `Anti-regresi mendeteksi ${antiRegression.security_regression.blocking_new_count} temuan Kritis/Tinggi baru setelah perbaikan.`
+          `Anti-regression check detected ${antiRegression.security_regression.blocking_new_count} new Critical/High findings after the edits.`
         );
       }
       if (!antiRegression.syntax_check.ok) {
         gateResult.block_reasons.push(
-          `Pemeriksaan keutuhan kode menemukan ${antiRegression.syntax_check.errors.length} file bermasalah setelah perubahan.`
+          `Syntax integrity check found ${antiRegression.syntax_check.errors.length} broken files after the edits.`
         );
       }
       if (!antiRegression.functional_test.ok) {
-        gateResult.block_reasons.push("Uji fitur proyek yang diizinkan pengguna gagal sesudah perbaikan.");
+        gateResult.block_reasons.push("User-approved project test suite failed after the edits.");
       }
     }
 

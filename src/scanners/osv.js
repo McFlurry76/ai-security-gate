@@ -45,7 +45,7 @@ export async function runOsvScanner({
     return {
       tool: "osv-scanner",
       status: "timeout",
-      error: "Pemeriksaan OSV-Scanner melewati batas waktu 2 menit.",
+      error: "OSV-Scanner exceeded the 2-minute timeout.",
       rawResults: []
     };
   }
@@ -62,7 +62,7 @@ export async function runOsvScanner({
     return {
       tool: "osv-scanner",
       status: "failed",
-      error: res.stderr.trim() || `OSV-Scanner gagal (kode ${res.exitCode})`,
+      error: res.stderr.trim() || `OSV-Scanner failed (exit code ${res.exitCode})`,
       rawResults: []
     };
   }
@@ -82,7 +82,7 @@ export async function runOsvScanner({
     return {
       tool: "osv-scanner",
       status: "failed",
-      error: `Gagal membaca hasil JSON OSV-Scanner: ${err.message}`,
+      error: `Failed to parse OSV-Scanner JSON output: ${err.message}`,
       rawResults: []
     };
   }

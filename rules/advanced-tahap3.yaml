@@ -2,13 +2,13 @@ rules:
   - id: aisg-js-webhook-unverified-status
     languages: [javascript, typescript]
     severity: ERROR
-    message: Jalur penerima pesan balik pembayaran langsung membaca status lunas dari badan permintaan tanpa memverifikasi tanda tangan kriptografis terlebih dahulu.
+    message: Webhook handler trusts payment status directly from parsed request body without verifying cryptographic signature first.
     metadata:
       category: ecommerce
       cwe: CWE-345
       owasp: OWASP-A08
-      impact: Siapa pun yang mengetahui alamat webhook dapat memalsukan pemberitahuan pembayaran lunas tanpa membayar.
-      remediation: Verifikasi tanda tangan kriptografis pada badan permintaan mentah (raw body) sebelum mengubah status pesanan menjadi lunas.
+      impact: Anyone who discovers the webhook URL can forge fake paid notifications without completing payment.
+      remediation: Verify the cryptographic webhook signature against the raw request body using timing-safe comparison before updating order state.
     patterns:
       - pattern-either:
           - pattern-inside: |
@@ -63,13 +63,13 @@ rules:
   - id: aisg-js-sessionstorage-token
     languages: [javascript, typescript]
     severity: WARNING
-    message: Token masuk atau kredensial sesi disimpan di sessionStorage browser sehingga tetap dapat diambil oleh skrip berbahaya jika ada celah XSS.
+    message: Authentication token stored in browser sessionStorage remains accessible to scripts if an XSS flaw occurs.
     metadata:
       category: frontend
       cwe: CWE-922
       owasp: OWASP-A04
-      impact: Bila ada satu celah skrip di halaman web, token autentikasi dapat dicuri langsung oleh penyerang.
-      remediation: Simpan token autentikasi di cookie yang diatur oleh server dengan tanda HttpOnly, Secure, dan SameSite.
+      impact: Any cross-site scripting flaw on the page allows attackers to steal active authentication tokens.
+      remediation: Store session credentials in server-managed cookies marked HttpOnly, Secure, and SameSite.
     pattern-either:
       - pattern: sessionStorage.setItem("token", ...)
       - pattern: sessionStorage.setItem("accessToken", ...)
@@ -81,13 +81,13 @@ rules:
   - id: aisg-js-cookie-insecure-flags
     languages: [javascript, typescript]
     severity: WARNING
-    message: Pengaturan cookie menonaktifkan tanda Secure atau membuka SameSite none secara tidak aman.
+    message: Cookie sets secure to false or opens SameSite none without secure protection.
     metadata:
       category: web
       cwe: CWE-614
       owasp: OWASP-A05
-      impact: Cookie sesi berisiko disadap melalui jaringan non-terenkripsi atau disalahgunakan lintas situs.
-      remediation: Aktifkan secure true pada cookie produksi dan gunakan sameSite lax atau strict kecuali benar-benar butuh none dengan HTTPS.
+      impact: Session cookies risk interception over plain HTTP connections or abuse across untrusted origins.
+      remediation: Set secure true in production and use sameSite lax or strict unless none over HTTPS is explicitly required.
     pattern-either:
       - pattern: '$RES.cookie($NAME, $VAL, { ..., secure: false, ... })'
       - pattern: '{ ..., sameSite: "none", secure: false, ... }'
@@ -102,25 +102,25 @@ rules:
         - "*.ts"
         - "*.tsx"
     severity: ERROR
-    message: Variabel rahasia server memakai awalan publik frontend sehingga nilainya akan ikut terunduh dan terbaca di browser pengguna.
+    message: Server secret uses a public client-exposed environment variable prefix and will be bundled into browser code.
     metadata:
       category: frontend
       cwe: CWE-200
       owasp: OWASP-A02
-      impact: Semua pengunjung website dapat membuka kode browser untuk melihat kunci rahasia atau koneksi database Anda.
-      remediation: Hapus awalan publik (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_) dan pindahkan pemakaiannya ke kode server murni.
+      impact: Any visitor can inspect browser bundle code to extract private keys, webhook secrets, or database URLs.
+      remediation: Remove public prefixes (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_) and restrict secret usage to server-side code.
     pattern-regex: \b(NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC)_[A-Z0-9_]*(SECRET|PRIVATE_KEY|SERVICE_ROLE|DATABASE_URL|WEBHOOK_SECRET|API_SECRET|ADMIN_KEY)\b
 
   - id: aisg-js-race-condition-balance-check
     languages: [javascript, typescript]
     severity: WARNING
-    message: Pemeriksaan saldo atau stok dipisahkan dari pembaruan data melalui operasi tunggu (await) tanpa kunci transaksi database sehingga rawan dipakai ganda bersamaan.
+    message: Balance or stock check is separated from deduction by an await call without transactional locking, enabling double-spend race conditions.
     metadata:
       category: ecommerce
       cwe: CWE-362
       owasp: OWASP-A04
-      impact: Penyerang dapat mengirim banyak permintaan paralel dalam milidetik yang sama untuk membelanjakan saldo atau kupon berulang kali.
-      remediation: Gunakan pembaruan atomik di database dengan syarat saldo/stok mencukupi atau bungkus di dalam transaksi dengan penguncian baris.
+      impact: Attackers sending concurrent parallel requests can spend the same balance, stock, or coupon multiple times.
+      remediation: Use atomic conditional database updates or row-level locks inside a database transaction.
     pattern: |
       if ($REC.$FIELD >= $AMOUNT) {
         ...

@@ -19,8 +19,8 @@ export function evaluateGate({ targetDir, findings, toolsStatus, today = null, r
       continue;
     }
     if (status !== "passed") {
-      const roleLabel = OPTIONAL_TOOLS.has(tool) ? "tambahan" : "wajib";
-      blockReasons.push(`Alat pemeriksa ${roleLabel} '${tool}' berstatus '${status}' (bukan selesai sempurna).`);
+      const roleLabel = OPTIONAL_TOOLS.has(tool) ? "optional" : "mandatory";
+      blockReasons.push(`The ${roleLabel} scanner '${tool}' ended with status '${status}' instead of 'passed'.`);
     }
   }
 
@@ -50,7 +50,7 @@ export function evaluateGate({ targetDir, findings, toolsStatus, today = null, r
     const critCount = blockingFindings.filter((f) => f.severity === "critical").length;
     const highCount = blockingFindings.filter((f) => f.severity === "high").length;
     blockReasons.push(
-      `Terdapat ${critCount} temuan Kritis dan ${highCount} temuan Tinggi yang terbukti dan belum diselesaikan.`
+      `${critCount} Critical and ${highCount} High confirmed findings remain open.`
     );
   }
 

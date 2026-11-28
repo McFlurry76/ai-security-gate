@@ -45,7 +45,7 @@ export async function runSastScanner({
     return {
       tool: engine,
       status: "timeout",
-      error: "Pemeriksaan melewati batas waktu 2 menit",
+      error: "Scanner exceeded the 2-minute timeout",
       rawFindings: []
     };
   }
@@ -54,7 +54,7 @@ export async function runSastScanner({
     return {
       tool: engine,
       status: "failed",
-      error: res.stderr.trim() || `Keluaran ${engine} tidak ditemukan (kode ${res.exitCode})`,
+      error: res.stderr.trim() || `${engine} output file missing (exit code ${res.exitCode})`,
       rawFindings: []
     };
   }
@@ -71,7 +71,7 @@ export async function runSastScanner({
     return {
       tool: engine,
       status: "failed",
-      error: `Gagal membaca keluaran JSON ${engine}: ${err.message}`,
+      error: `Failed to parse ${engine} JSON output: ${err.message}`,
       rawFindings: []
     };
   }

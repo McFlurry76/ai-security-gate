@@ -1,81 +1,78 @@
 # AiSG (AI Security Gate)
 
-**AiSG** adalah sistem pemeriksaan keamanan otomatis lintas proyek untuk hasil kerja AI pembuat aplikasi sebelum dipakai orang banyak atau ditayangkan ke server umum.
+**AiSG** is an automated, zero-dependency Node.js security gate that checks AI-built web apps, APIs, e-commerce flows, and configs before you ship them to real users.
 
-Baru pertama kali memakai AiSG dan bukan programmer? Baca panduan langkah demi langkah di [docs/PANDUAN-PEMULA.md](docs/PANDUAN-PEMULA.md).
+New to coding or security tools? Read the plain-language step-by-step guide in [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md).
 
-## Syarat Alat di Komputer
+## Required & Optional Scanners
 
-AiSG memakai tiga alat pemeriksa otomatis berikut secara penuh (wajib lengkap):
-- **Opengrep** (pemeriksa pola kode berbahaya memakai aturan lokal MIT buatan AiSG)
-- **Gitleaks** (pencari kata sandi dan kunci rahasia yang tertinggal)
-- **Trivy** (pemeriksa cacat keamanan komponen luar dan pengaturan Docker)
+AiSG combines three mandatory local scanners:
+- **Opengrep** (code pattern scanner using AiSG's own MIT-licensed rules in `rules/`)
+- **Gitleaks** (secret, API key, and password leak detector)
+- **Trivy** (third-party dependency CVE and Docker/config scanner)
 
-Selain itu tersedia dua alat tambahan opsional (Tahap 3):
-- **OSV-Scanner** (pemeriksa kerentanan komponen lapisan kedua berbasis basis data OSV; tidak menghalangi audit bila belum dipasang)
-- **OWASP ZAP** (pemeriksa aplikasi yang sedang berjalan atau staging lokal melalui jalur pagar pengaman URL)
+Two optional Stage 3 layers are also supported:
+- **OSV-Scanner** (second-layer open-source vulnerability check; never blocks audits when absent)
+- **OWASP ZAP** (guarded live web/API scanner strictly limited to localhost or owner-approved staging hosts)
 
-Selain itu diperlukan **Node.js** versi 20 ke atas.
+Requirement: **Node.js 20+**.
 
-## Perintah Utama
+## Quick Commands
 
-- Cek apakah seluruh alat wajib dan tambahan sudah terpasang:
-  ```powershell
+- Check scanner readiness:
+  ```bash
   node src/cli.js check-tools
   ```
-- Pasang alat yang belum ada (selalu meminta izin Anda dulu):
-  ```powershell
+- Install missing scanners (always asks for explicit approval first):
+  ```bash
   node src/cli.js setup
   ```
-- Pasang AiSG ke folder plugin Antigravity dalam satu langkah (meminta izin dulu):
-  ```powershell
+- Install AiSG as an Antigravity plugin in one step (asks approval first):
+  ```bash
   node src/cli.js install-plugin
   ```
-- Jalankan pemeriksaan keamanan pada satu folder proyek:
-  ```powershell
-  node src/cli.js scan "C:\lokasi\proyek-anda"
+- Run a security audit on a project folder:
+  ```bash
+  node src/cli.js scan "/path/to/your-project"
   ```
-- Jalankan pemeriksaan pada aplikasi lokal/staging yang sedang berjalan (hanya `localhost`, `127.0.0.1`, atau host staging di `.aisg-live.json` dengan konfirmasi pemilik):
-  ```powershell
-  node src/cli.js scan-live "http://127.0.0.1:3000" --target "C:\lokasi\proyek-anda" --mode quick
+- Run a guarded live scan against a locally running app or approved staging host (`localhost`, `127.0.0.1`, or `.aisg-live.json` with `--confirm-staging`):
+  ```bash
+  node src/cli.js scan-live "http://127.0.0.1:3000" --target "/path/to/your-project" --mode quick
   ```
-- Susun pratinjau rencana perbaikan sesuai mode izin (`strict`, `balanced`, atau `auto`) tanpa menyentuh file sebelum diizinkan:
-  ```powershell
-  node src/cli.js fix-plan "C:\lokasi\proyek-anda" --fix-mode balanced
+- Preview a human-readable remediation plan with 3 permission modes (`strict`, default `balanced`, or `auto`) before touching any sensitive code:
+  ```bash
+  node src/cli.js fix-plan "/path/to/your-project" --fix-mode balanced
   ```
-- Tes ulang otomatis sesudah perbaikan untuk membuktikan celah hilang dan cek anti-regresi:
-  ```powershell
-  node src/cli.js verify-fix "C:\lokasi\proyek-anda"
+- Re-scan and run anti-regression verification after fixes are applied:
+  ```bash
+  node src/cli.js verify-fix "/path/to/your-project"
   ```
-- Lihat riwayat audit keamanan proyek dari waktu ke waktu:
-  ```powershell
-  node src/cli.js history "C:\lokasi\proyek-anda"
+- View audit history and progress over time:
+  ```bash
+  node src/cli.js history "/path/to/your-project"
   ```
-- Salin template penjaga otomatis GitHub Actions ke proyek target (meminta izin dulu):
-  ```powershell
-  node src/cli.js init-ci "C:\lokasi\proyek-anda"
+- Copy the GitHub Actions security gate workflow into a repository (asks approval first):
+  ```bash
+  node src/cli.js init-ci "/path/to/your-project"
   ```
-- Cek ulang status gerbang (Lolos atau Diblokir) dari file temuan dan catatan pengecualian:
-  ```powershell
-  node src/cli.js gate "C:\lokasi\proyek-anda" --findings "C:\lokasi\findings.json"
+- Re-evaluate the release gate (`PASSED` or `BLOCKED`) against time-bound exceptions:
+  ```bash
+  node src/cli.js gate "/path/to/your-project" --findings "/path/to/findings.json"
   ```
 
-## Pelayan MCP Bawaan (Untuk Antigravity)
+## Built-in MCP Server (For Antigravity & MCP Clients)
 
-AiSG menyertakan pelayan MCP lokal (`src/mcp/server.js`) yang terdaftar di `mcp_config.json` dengan delapan alat: `aisg_check_tools`, `aisg_scan`, `aisg_scan_live`, `aisg_check_gate`, `aisg_read_report`, `aisg_fix_plan`, `aisg_verify_fix`, dan `aisg_history`.
+AiSG ships a zero-dependency stdio MCP server (`src/mcp/server.js`) registered via `mcp_config.json` exposing eight tools: `aisg_check_tools`, `aisg_scan`, `aisg_scan_live`, `aisg_check_gate`, `aisg_read_report`, `aisg_fix_plan`, `aisg_verify_fix`, and `aisg_history`.
 
-## Penjaga Otomatis GitHub Actions
+## GitHub Actions Pull Request Gate
 
-Salin template siap pakai di [templates/github-actions/aisg-gate.yml](templates/github-actions/aisg-gate.yml) (atau jalankan `node src/cli.js init-ci "<proyek>"`) untuk menahan penggabungan Pull Request otomatis jika masih ada temuan Kritis atau Tinggi terbukti tanpa pengecualian sah.
+Copy [templates/github-actions/aisg-gate.yml](templates/github-actions/aisg-gate.yml) (or run `node src/cli.js init-ci "<project>"`) to automatically fail Pull Requests whenever open Critical or High findings lack an active time-bound exception.
 
-## Lokasi Penyimpanan Laporan
+## Where Reports Are Stored
 
-Seluruh hasil laporan (`findings.json`, `REPORT.md` 4 blok, dan `history.json`) disimpan di folder pusat terpisah pada komputer Anda:
-`~/.aisg/reports/<nama-proyek>/run-<waktu>/`
+Reports (`findings.json`, 4-block `REPORT.md`, and `history.json`) are stored outside your project tree under `~/.aisg/reports/<project-name>/` so sensitive audit outputs never pollute target repos or leak into Git.
 
-Folder proyek yang diperiksa tetap bersih dan bebas risiko bocor ke Git.
+## Temporary Exceptions & License
 
-## Pengecualian Sementara dan Lisensi
-
-- Jika sebuah temuan Kritis atau Tinggi terpaksa ditunda sementara karena alasan mendesak, buat file `.aisg-exceptions.json` di folder proyek mengikuti contoh pada `templates/exceptions/.aisg-exceptions.example.json`. Pengecualian otomatis kedaluwarsa saat melewati tanggal `expires_at`.
-- AiSG dirilis terbuka dan gratis di bawah lisensi MIT ([LICENSE](LICENSE)).
+- To temporarily waive an urgent finding with an expiration date, copy [templates/exceptions/.aisg-exceptions.example.json](templates/exceptions/.aisg-exceptions.example.json) to `.aisg-exceptions.json` in your project root. Expired waivers automatically revoke themselves and re-block the gate.
+- AiSG is open source under the MIT License ([LICENSE](LICENSE)).

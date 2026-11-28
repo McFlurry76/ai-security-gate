@@ -1,6 +1,6 @@
-// File contoh tiruan untuk uji pemindaian rahasia AiSG (bukan kunci sungguhan).
+// Sample fixture file for testing AiSG secret scanning (not real credentials).
 export const PAYMENT_CONFIG = {
-  provider: "payment-gateway-uji",
+  provider: "sample-payment-gateway",
   apiSecretKey: "tok_uji_secret_9a8b7c6d5e4f3210987654321fedcba0",
-  webhookSecret: process.env.WEBHOOK_SECRET || "whsec_cadangan_tetap_yang_tidak_aman_123456"
+  webhookSecret: process.env.WEBHOOK_SECRET || "whsec_hardcoded_insecure_fallback_123456"
 };

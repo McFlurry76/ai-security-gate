@@ -54,7 +54,7 @@ export async function runGitleaksScanner({
     return {
       tool: "gitleaks",
       status: "timeout",
-      error: "Pemeriksaan Gitleaks melewati batas waktu 2 menit",
+      error: "Gitleaks directory scan exceeded the 2-minute timeout",
       rawFindings: []
     };
   }
@@ -63,7 +63,7 @@ export async function runGitleaksScanner({
     return {
       tool: "gitleaks",
       status: "failed",
-      error: dirRes.stderr.trim() || `Gitleaks gagal (kode ${dirRes.exitCode})`,
+      error: dirRes.stderr.trim() || `Gitleaks failed (exit code ${dirRes.exitCode})`,
       rawFindings: []
     };
   }
@@ -75,7 +75,7 @@ export async function runGitleaksScanner({
     return {
       tool: "gitleaks",
       status: "failed",
-      error: `Gagal membaca hasil JSON Gitleaks: ${err.message}`,
+      error: `Failed to read Gitleaks JSON output: ${err.message}`,
       rawFindings: []
     };
   }
@@ -83,7 +83,7 @@ export async function runGitleaksScanner({
   const gitInfo = isGitDirectorySafe(absTarget);
   const warnings = [];
   if (gitInfo.hasGit && !gitInfo.safeForHistory) {
-    warnings.push(`Riwayat Git dilewati karena alasan keamanan (${gitInfo.reason}); pemindaian file aktif tetap berjalan.`);
+    warnings.push(`Git history scan skipped for safety (${gitInfo.reason}); active file scan still completed.`);
   }
 
   if (gitInfo.safeForHistory) {
@@ -101,7 +101,7 @@ export async function runGitleaksScanner({
       return {
         tool: "gitleaks",
         status: "timeout",
-        error: "Pemeriksaan riwayat Git Gitleaks melewati batas waktu 2 menit",
+        error: "Gitleaks Git history scan exceeded the 2-minute timeout",
         rawFindings
       };
     }
@@ -110,7 +110,7 @@ export async function runGitleaksScanner({
         const gitFindings = readGitleaksJson(gitReport);
         rawFindings = rawFindings.concat(gitFindings);
       } catch {
-        warnings.push("Gagal membaca hasil JSON riwayat Git Gitleaks.");
+        warnings.push("Failed to parse Gitleaks Git history JSON output.");
       }
     }
   }

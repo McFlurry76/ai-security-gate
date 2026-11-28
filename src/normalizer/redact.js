@@ -12,25 +12,25 @@ const SECRET_PATTERNS = [
   { kind: "Connection string credential", re: /\b[a-z][a-z0-9+.-]*:\/\/[^:\s/]+:[^@\s]+@[^\s"'`]+/gi }
 ];
 
-export function describeRedactedSecret(rawSecret, label = "Nilai rahasia") {
+export function describeRedactedSecret(rawSecret, label = "Secret value") {
   if (!rawSecret || typeof rawSecret !== "string") {
-    return `${label} terdeteksi (nilai disamarkan)`;
+    return `${label} detected (value redacted)`;
   }
   const trimmed = rawSecret.trim();
   if (!trimmed || trimmed === "REDACTED" || trimmed.includes("REDACTED")) {
-    return `${label} terdeteksi (sudah disamarkan oleh pemeriksa)`;
+    return `${label} detected (redacted by scanner)`;
   }
   if (trimmed.length >= 16) {
-    return `${label} (panjang ${trimmed.length} karakter, awalan "${trimmed.slice(0, 4)}...")`;
+    return `${label} (length ${trimmed.length} chars, prefix "${trimmed.slice(0, 4)}...")`;
   }
-  return `${label} (disamarkan, panjang ${trimmed.length} karakter)`;
+  return `${label} (redacted, length ${trimmed.length} chars)`;
 }
 
 export function sanitizeOutputText(text) {
   if (typeof text !== "string" || !text) return "";
   let cleaned = text;
   for (const { kind, re } of SECRET_PATTERNS) {
-    cleaned = cleaned.replace(re, (match) => `[DISAMARKAN:${kind}, panjang ${match.length}]`);
+    cleaned = cleaned.replace(re, (match) => `[REDACTED:${kind}, length ${match.length}]`);
   }
   return cleaned;
 }

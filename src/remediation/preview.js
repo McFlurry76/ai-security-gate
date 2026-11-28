@@ -5,14 +5,14 @@ import { createRunOutputDir, formatRunStamp } from "../utils/fs-safe.js";
 import { evaluateFixPermission, normalizeFixMode } from "./policy.js";
 
 const IMPACT_ON_APP_BY_CATEGORY = {
-  secrets: "Kunci atau kata sandi lama di kode akan dipindahkan ke variabel lingkungan server sehingga aplikasi butuh variabel tersebut terisi saat menyala.",
-  database: "Cara aplikasi meminta data ke database akan dirapikan agar masukan pengguna terpisah aman; alur pengisian form dan hasil query perlu dicek ulang sesudahnya.",
-  ecommerce: "Aturan hitung harga, kupon, stok, atau verifikasi pembayaran akan diperketat di server agar angka dari browser tidak langsung dipercaya.",
-  frontend: "Tampilan browser akan dibersihkan dari data sensitif atau rendering HTML mentah sehingga skrip tambahan pihak luar bisa ikut terpengaruh.",
-  web: "Pengaturan header keamanan, cookie, atau izin lintas situs akan diperketat untuk browser.",
-  backend_api: "Pemeriksaan izin, token masuk, atau validasi alamat dan file di server akan diperketat.",
-  dependencies: "Versi pustaka luar yang usang perlu dinaikkan ke versi aman yang mungkin membawa penyesuaian perilaku kecil.",
-  infra_devops: "Pengaturan wadah server atau lingkungan akan dibatasi ke hak akses minimal."
+  secrets: "Hardcoded keys or passwords will move into server environment variables, so those variables must be configured before starting the app.",
+  database: "Database queries will be separated from raw user input; check form submissions and query results afterward.",
+  ecommerce: "Pricing, coupon, inventory, or payment verification rules will run strictly on the server instead of trusting browser values.",
+  frontend: "Browser views will avoid raw HTML rendering or exposed data, which could affect inline scripts if any exist.",
+  web: "Security headers, cookies, or cross-origin settings will be tightened for browser clients.",
+  backend_api: "Server authorization checks, token verification, or URL and file validation will be tightened.",
+  dependencies: "Outdated third-party libraries will be upgraded to patched versions, which may require small behavior checks.",
+  infra_devops: "Container or server settings will be restricted to minimal required permissions."
 };
 
 function readDecisionEntry(decisions, findingId) {
@@ -51,7 +51,7 @@ export function buildFixPlan({
       finding,
       approved: decision.status === "approved"
     });
-    const file = finding.location?.file || "tidak-diketahui";
+    const file = finding.location?.file || "unknown";
     const startLine = finding.location?.start_line || 1;
     const endLine = finding.location?.end_line || startLine;
 
@@ -61,13 +61,13 @@ export function buildFixPlan({
       severity: finding.severity,
       category: finding.category,
       location: { file, start_line: startLine, end_line: endLine },
-      apa_yang_bermasalah: sanitizeOutputText(finding.summary || finding.title),
-      bagian_akan_diubah: `File ${file} sekitar baris ${startLine} sampai ${endLine}`,
-      rencana_perbaikan: sanitizeOutputText(finding.remediation),
-      alasan_keamanan: sanitizeOutputText(finding.impact),
-      dampak_ke_aplikasi: IMPACT_ON_APP_BY_CATEGORY[finding.category] || "Bagian alur terkait perlu dites ulang agar fungsi aplikasi tetap berjalan normal.",
-      izin: permission,
-      keputusan: {
+      issue_summary: sanitizeOutputText(finding.summary || finding.title),
+      target_area: `File ${file} around lines ${startLine} to ${endLine}`,
+      proposed_fix: sanitizeOutputText(finding.remediation),
+      security_reason: sanitizeOutputText(finding.impact),
+      app_impact: IMPACT_ON_APP_BY_CATEGORY[finding.category] || "The related workflow should be re-tested to confirm the app keeps working properly.",
+      permission: permission,
+      decision: {
         status: decision.status === "pending" && !permission.requiresApproval && permission.allowedToEdit
           ? "auto_allowed"
           : decision.status,
@@ -80,16 +80,16 @@ export function buildFixPlan({
 
   const summary = {
     total_open: items.length,
-    allowed_now: items.filter((i) => i.izin.allowedToEdit && i.keputusan.status !== "rejected").length,
-    waiting_approval: items.filter((i) => !i.izin.allowedToEdit && !i.izin.forbidden && i.keputusan.status !== "rejected").length,
-    rejected_by_user: items.filter((i) => i.keputusan.status === "rejected").length,
-    forbidden_auto_edit: items.filter((i) => i.izin.forbidden).length
+    allowed_now: items.filter((i) => i.permission.allowedToEdit && i.decision.status !== "rejected").length,
+    waiting_approval: items.filter((i) => !i.permission.allowedToEdit && !i.permission.forbidden && i.decision.status !== "rejected").length,
+    rejected_by_user: items.filter((i) => i.decision.status === "rejected").length,
+    forbidden_auto_edit: items.filter((i) => i.permission.forbidden).length
   };
 
   return {
     schema_version: "1.0",
     generated_at: now.toISOString(),
-    target_project: targetDir ? path.basename(path.resolve(targetDir)) : (findingsData?.project_name || "proyek"),
+    target_project: targetDir ? path.basename(path.resolve(targetDir)) : (findingsData?.project_name || "project"),
     mode: cleanMode,
     summary,
     items
@@ -98,47 +98,47 @@ export function buildFixPlan({
 
 export function renderFixPreviewMarkdown(plan) {
   const modeLabels = {
-    strict: "Mode Ketat (Minta Izin Semua)",
-    balanced: "Mode Seimbang (Area Sensitif Wajib Izin)",
-    auto: "Mode Otomatis Penuh"
+    strict: "Strict Mode (Require Approval for Every Change)",
+    balanced: "Balanced Mode (Require Approval for Sensitive Areas)",
+    auto: "Full Auto Mode"
   };
 
   const lines = [];
-  lines.push(`# Pratinjau Usulan Perbaikan AiSG: ${plan.target_project}`);
+  lines.push(`# AiSG Remediation Preview: ${plan.target_project}`);
   lines.push("");
-  lines.push(`Mode Izin Aktif: **${modeLabels[plan.mode] || plan.mode}**`);
-  lines.push(`Dibuat Pada: ${plan.generated_at}`);
+  lines.push(`Active Permission Mode: **${modeLabels[plan.mode] || plan.mode}**`);
+  lines.push(`Generated At: ${plan.generated_at}`);
   lines.push("");
-  lines.push(`- Total temuan terbuka untuk ditangani: ${plan.summary.total_open}`);
-  lines.push(`- Siap dikerjakan langsung: ${plan.summary.allowed_now}`);
-  lines.push(`- Menunggu persetujuan Anda: ${plan.summary.waiting_approval}`);
-  lines.push(`- Ditolak/ditunda Anda: ${plan.summary.rejected_by_user}`);
+  lines.push(`- Total open findings to address: ${plan.summary.total_open}`);
+  lines.push(`- Ready to apply automatically: ${plan.summary.allowed_now}`);
+  lines.push(`- Waiting for your approval: ${plan.summary.waiting_approval}`);
+  lines.push(`- Rejected or deferred by you: ${plan.summary.rejected_by_user}`);
   if (plan.summary.forbidden_auto_edit > 0) {
-    lines.push(`- File terlarang diubah otomatis (perlu tindakan manual): ${plan.summary.forbidden_auto_edit}`);
+    lines.push(`- Forbidden automatic edits (manual action required): ${plan.summary.forbidden_auto_edit}`);
   }
   lines.push("");
 
   if (plan.items.length === 0) {
-    lines.push("Tidak ada temuan terbukti terbuka yang memerlukan rencana perbaikan saat ini.");
+    lines.push("No open confirmed findings require a remediation plan right now.");
     return sanitizeOutputText(lines.join("\n"));
   }
 
   plan.items.forEach((item, idx) => {
-    const statusLabel = item.keputusan.status === "rejected"
-      ? "DITOLAK PENGGUNA"
-      : item.izin.forbidden
-        ? "TERLARANG DIUBAH OTOMATIS"
-        : item.izin.allowedToEdit
-          ? "BOLEH DIKERJAKAN"
-          : "BUTUH IZIN ANDA";
+    const statusLabel = item.decision.status === "rejected"
+      ? "REJECTED BY USER"
+      : item.permission.forbidden
+        ? "FORBIDDEN AUTO-EDIT"
+        : item.permission.allowedToEdit
+          ? "ALLOWED"
+          : "APPROVAL REQUIRED";
 
     lines.push(`## ${idx + 1}. \`${item.finding_id}\` [${statusLabel}]`);
-    lines.push(`- **Bagian yang akan diubah:** \`${item.location.file}\` baris ${item.location.start_line}-${item.location.end_line}`);
-    lines.push(`- **Masalahnya:** ${item.apa_yang_bermasalah}`);
-    lines.push(`- **Rencana perbaikan:** ${item.rencana_perbaikan}`);
-    lines.push(`- **Alasan keamanan:** ${item.alasan_keamanan}`);
-    lines.push(`- **Pengaruh ke aplikasi:** ${item.dampak_ke_aplikasi}`);
-    lines.push(`- **Aturan izin:** ${item.izin.reason}`);
+    lines.push(`- **Target area:** \`${item.location.file}\` lines ${item.location.start_line}-${item.location.end_line}`);
+    lines.push(`- **Issue:** ${item.issue_summary}`);
+    lines.push(`- **Proposed fix:** ${item.proposed_fix}`);
+    lines.push(`- **Security reason:** ${item.security_reason}`);
+    lines.push(`- **Impact on the app:** ${item.app_impact}`);
+    lines.push(`- **Permission rule:** ${item.permission.reason}`);
     lines.push("");
   });
 
@@ -146,7 +146,7 @@ export function renderFixPreviewMarkdown(plan) {
 }
 
 export function writeFixPlanArtifacts({ targetDir, plan, outDir = null, now = new Date() }) {
-  const projectKey = targetDir || plan.target_project || "proyek";
+  const projectKey = targetDir || plan.target_project || "project";
   const outputDir = createRunOutputDir(projectKey, outDir, `plan-${formatRunStamp(now)}`);
   const planJsonPath = path.join(outputDir, "remediation-plan.json");
   const planMdPath = path.join(outputDir, "REMEDIATION-PREVIEW.md");

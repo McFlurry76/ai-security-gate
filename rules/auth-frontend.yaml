@@ -2,13 +2,13 @@ rules:
   - id: aisg-js-xss-unsafe-dom
     languages: [javascript, typescript]
     severity: ERROR
-    message: Konten dimasukkan langsung ke tampilan halaman web tanpa penyaringan skrip sehingga rawan penyisipan skrip berbahaya.
+    message: Untrusted content is inserted directly into raw HTML DOM sinks without sanitization, enabling XSS attacks.
     metadata:
       category: frontend
       cwe: CWE-79
       owasp: OWASP-A03
-      impact: Penyerang dapat mencuri sesi masuk atau melakukan tindakan atas nama pengguna di browser.
-      remediation: Gunakan textContent atau rendering standar kerangka kerja tanpa HTML mentah; jika wajib HTML, bersihkan dulu dengan pembersih tepercaya.
+      impact: Attackers can hijack user sessions or perform actions in the victim's browser.
+      remediation: Use textContent or safe framework rendering; if raw HTML is required, sanitize first with a trusted library such as DOMPurify.
     pattern-either:
       - pattern: $EL.innerHTML = $VAL
       - pattern: document.write($VAL)
@@ -18,13 +18,13 @@ rules:
   - id: aisg-js-eval-dynamic-code
     languages: [javascript, typescript]
     severity: ERROR
-    message: Kode teks dijalankan dinamis memakai eval atau Function sehingga berisiko mengeksekusi masukan berbahaya.
+    message: Dynamic string code execution using eval or Function risks running injected payloads.
     metadata:
       category: frontend
       cwe: CWE-95
       owasp: OWASP-A03
-      impact: Skrip berbahaya dapat berjalan penuh di server maupun browser pengguna.
-      remediation: Hapus penggunaan eval atau Function dinamis dan ganti dengan logika terstruktur atau pengurai data yang aman seperti JSON.parse.
+      impact: Malicious scripts can execute with full privileges in the server or browser.
+      remediation: Remove eval and dynamic Function calls and replace them with structured logic or safe parsers like JSON.parse.
     pattern-either:
       - pattern: eval(...)
       - pattern: new Function(...)
@@ -32,13 +32,13 @@ rules:
   - id: aisg-js-hardcoded-jwt-secret
     languages: [javascript, typescript]
     severity: ERROR
-    message: Kunci penanda token masuk JWT memakai teks cadangan yang tertulis langsung di kode sumber.
+    message: JWT signing or verification relies on a hardcoded string or fallback secret inside source code.
     metadata:
       category: backend_api
       cwe: CWE-798
       owasp: OWASP-A07
-      impact: Siapa pun yang membaca kode dapat memalsukan token masuk dan menyamar sebagai pengguna mana pun termasuk admin.
-      remediation: Wajib ambil kunci penanda JWT dari variabel lingkungan server tanpa nilai cadangan tetap di kode.
+      impact: Anyone who reads the source code can forge login tokens and impersonate any account including admins.
+      remediation: Load JWT secrets strictly from server environment variables with no hardcoded default fallback in code.
     pattern-either:
       - pattern: jwt.sign($PAYLOAD, $ENV || "...", ...)
       - pattern: jwt.verify($TOKEN, $ENV || "...", ...)
@@ -47,13 +47,13 @@ rules:
   - id: aisg-js-jwt-alg-none
     languages: [javascript, typescript]
     severity: ERROR
-    message: Verifikasi token masuk JWT menerima algoritma none atau tidak membatasi algoritma penandatanganan.
+    message: JWT handling uses unverified decode or permits the insecure none algorithm.
     metadata:
       category: backend_api
       cwe: CWE-347
       owasp: OWASP-A07
-      impact: Penyerang dapat melewati pemeriksaan token dengan mengirim token tanpa tanda tangan.
-      remediation: Tetapkan algoritma yang sah secara eksplisit pada opsi jwt.verify, misalnya algorithms ["HS256"].
+      impact: Attackers can bypass authentication checks by sending unsigned forged tokens.
+      remediation: Always use jwt.verify with an explicit algorithm allowlist such as HS256 or RS256 and never allow none.
     pattern-either:
       - pattern: jwt.decode($TOKEN)
       - pattern: |
@@ -62,13 +62,13 @@ rules:
   - id: aisg-js-weak-password-hash
     languages: [javascript, typescript]
     severity: ERROR
-    message: Algoritma hash lemah (MD5 atau SHA-1) dipakai untuk mengolah data sensitif atau kata sandi.
+    message: Weak cryptographic hash algorithm (MD5 or SHA-1) used for sensitive data or passwords.
     metadata:
       category: backend_api
       cwe: CWE-328
       owasp: OWASP-A02
-      impact: Kata sandi pengguna mudah ditebak atau dipecahkan jika database bocor.
-      remediation: Gunakan bcrypt, scrypt, atau argon2 khusus untuk kata sandi pengguna.
+      impact: Stored passwords or sensitive hashes can be cracked quickly if the database leaks.
+      remediation: Use dedicated password hashing algorithms such as bcrypt, scrypt, or argon2.
     pattern-either:
       - pattern: crypto.createHash("md5")
       - pattern: crypto.createHash("sha1")
@@ -76,13 +76,13 @@ rules:
   - id: aisg-js-localstorage-token
     languages: [javascript, typescript]
     severity: WARNING
-    message: Token atau data kredensial masuk disimpan di localStorage browser yang dapat dibaca skrip pihak ketiga atau celah XSS.
+    message: Authentication token stored in browser localStorage can be read directly by third-party scripts or XSS payloads.
     metadata:
       category: frontend
       cwe: CWE-922
       owasp: OWASP-A04
-      impact: Jika ada satu celah skrip di halaman web, token sesi pengguna langsung dicuri.
-      remediation: Simpan token sesi di cookie server dengan pengaturan HttpOnly, Secure, dan SameSite.
+      impact: Any cross-site scripting flaw on the site immediately exposes user session tokens.
+      remediation: Store session tokens in server-managed cookies configured with HttpOnly, Secure, and SameSite flags.
     pattern-either:
       - pattern: localStorage.setItem("token", ...)
       - pattern: localStorage.setItem("accessToken", ...)
@@ -92,12 +92,12 @@ rules:
   - id: aisg-js-insecure-cookie-httponly-false
     languages: [javascript, typescript]
     severity: WARNING
-    message: Cookie diatur dengan httpOnly bernilai false sehingga dapat dibaca langsung dari skrip browser.
+    message: Cookie explicitly sets httpOnly to false, allowing client-side JavaScript to read its value.
     metadata:
       category: web
       cwe: CWE-1004
       owasp: OWASP-A05
-      impact: Cookie sesi menjadi rentan dicuri jika terjadi celah penyisipan skrip.
-      remediation: Setel httpOnly true pada seluruh cookie sesi atau autentikasi.
+      impact: Session cookies become vulnerable to theft during any client-side script injection attack.
+      remediation: Enable httpOnly true on all authentication and session cookies.
     pattern: |
       $RES.cookie($NAME, $VAL, { ..., httpOnly: false, ... })

@@ -25,14 +25,14 @@ export const MCP_TOOLS = [
   {
     name: "aisg_check_tools",
     description:
-      "Cek kesiapan seluruh alat pemeriksa AiSG (wajib: Opengrep/Semgrep, Gitleaks, Trivy; opsional Tahap 3: OSV-Scanner, OWASP ZAP, Docker) tanpa memasang atau mengunduh apa pun.",
+      "Check readiness of all AiSG security tools (required: Opengrep/Semgrep, Gitleaks, Trivy; optional: OSV-Scanner, OWASP ZAP, Docker) without installing or downloading anything.",
     inputSchema: {
       type: "object",
       properties: {
         sastEngine: {
           type: "string",
           enum: ["opengrep", "semgrep"],
-          description: "Mesin pemindai kode yang dipilih (bawaan: opengrep)"
+          description: "Selected static code scanner engine (default: opengrep)"
         }
       }
     }
@@ -40,15 +40,15 @@ export const MCP_TOOLS = [
   {
     name: "aisg_scan",
     description:
-      "Jalankan audit keamanan kode sumber, rahasia, dan ketergantungan proyek target menggunakan Opengrep, Gitleaks, Trivy, serta OSV-Scanner jika terpasang, lalu hasilkan status gerbang dan laporan 4 blok.",
+      "Run a security audit of source code, exposed secrets, and dependencies on a target project using Opengrep, Gitleaks, Trivy, and OSV-Scanner if installed, then return the gate status and 4-block report.",
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Jalur folder proyek yang diaudit" },
-        aiFindingsPath: { type: "string", description: "Jalur file JSON opsional berisi temuan analisis AI" },
-        outDir: { type: "string", description: "Folder keluaran laporan opsional (bawaan ke folder pusat ~/.aisg/reports)" },
+        targetDir: { type: "string", description: "Path to the project directory to audit" },
+        aiFindingsPath: { type: "string", description: "Optional path to a JSON file containing AI analysis findings" },
+        outDir: { type: "string", description: "Optional output directory for reports (defaults to central ~/.aisg/reports)" },
         sastEngine: { type: "string", enum: ["opengrep", "semgrep"] },
-        skipOsv: { type: "boolean", description: "Lewati OSV-Scanner meski terpasang" }
+        skipOsv: { type: "boolean", description: "Skip OSV-Scanner even when installed" }
       },
       required: ["targetDir"]
     }
@@ -56,17 +56,17 @@ export const MCP_TOOLS = [
   {
     name: "aisg_scan_live",
     description:
-      "Jalankan uji keamanan aplikasi berjalan dengan OWASP ZAP hanya untuk localhost, IP lokal, atau domain staging terdaftar yang sudah dikonfirmasi pemilik. Selalu memblokir domain/IP publik.",
+      "Run live web security checks with OWASP ZAP only for localhost, private LAN IPs, or registered staging domains explicitly confirmed by the owner. Public hosts and IPs are always blocked.",
     inputSchema: {
       type: "object",
       properties: {
-        targetUrl: { type: "string", description: "URL aplikasi berjalan, misalnya http://127.0.0.1:3000" },
-        targetDir: { type: "string", description: "Folder proyek opsional untuk membaca .aisg-live.json dan .aisg-exceptions.json" },
-        mode: { type: "string", enum: ["quick", "full"], description: "quick (pasif) atau full (dengan otentikasi tes)" },
-        authHeader: { type: "string", description: "Header otentikasi akun tes opsional untuk mode full" },
-        confirmStaging: { type: "boolean", description: "Konfirmasi eksplisit pemilik jika menguji host staging terdaftar" },
-        zapApiUrl: { type: "string", description: "Alamat API daemon ZAP lokal opsional" },
-        outDir: { type: "string", description: "Folder keluaran laporan opsional" }
+        targetUrl: { type: "string", description: "Running application URL, e.g. http://127.0.0.1:3000" },
+        targetDir: { type: "string", description: "Optional project directory to load .aisg-live.json and .aisg-exceptions.json" },
+        mode: { type: "string", enum: ["quick", "full"], description: "quick (passive crawl) or full (with test authentication header)" },
+        authHeader: { type: "string", description: "Optional test account authorization header for full mode" },
+        confirmStaging: { type: "boolean", description: "Explicit owner confirmation when testing a registered staging host" },
+        zapApiUrl: { type: "string", description: "Optional local ZAP daemon API URL" },
+        outDir: { type: "string", description: "Optional output directory for reports" }
       },
       required: ["targetUrl"]
     }
@@ -74,13 +74,13 @@ export const MCP_TOOLS = [
   {
     name: "aisg_check_gate",
     description:
-      "Hitung ulang status Gerbang AiSG (PASSED atau BLOCKED) berdasarkan findings.json terbaru dan pengecualian bertanggal kedaluwarsa di .aisg-exceptions.json.",
+      "Re-evaluate the AiSG Gate status (PASSED or BLOCKED) from the latest findings.json and time-bound exceptions in .aisg-exceptions.json.",
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Jalur folder proyek target" },
-        findingsPath: { type: "string", description: "Jalur file findings.json opsional; jika kosong, otomatis mengambil hasil audit terbaru proyek" },
-        date: { type: "string", description: "Tanggal acuan evaluasi YYYY-MM-DD opsional" }
+        targetDir: { type: "string", description: "Path to the target project directory" },
+        findingsPath: { type: "string", description: "Optional path to findings.json; uses the latest project audit report if omitted" },
+        date: { type: "string", description: "Optional reference date in YYYY-MM-DD format" }
       },
       required: ["targetDir"]
     }
@@ -88,27 +88,27 @@ export const MCP_TOOLS = [
   {
     name: "aisg_read_report",
     description:
-      "Baca isi laporan 4 blok ramah manusia (REPORT.md) terbaru yang tersimpan aman di folder laporan AiSG tanpa membocorkan file rahasia mentah.",
+      "Read the latest plain-language 4-block report (REPORT.md) safely stored in the central AiSG reports folder without reading raw secret files.",
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Jalur folder proyek untuk mencari REPORT.md terbarunya" },
-        reportPath: { type: "string", description: "Jalur langsung ke REPORT.md opsional" }
+        targetDir: { type: "string", description: "Project folder path used to look up the latest REPORT.md" },
+        reportPath: { type: "string", description: "Optional direct path to a REPORT.md file" }
       }
     }
   },
   {
     name: "aisg_fix_plan",
     description:
-      "Susun pratinjau rencana perbaikan ramah manusia sesuai 3 mode batas izin (strict, balanced bawaan, atau auto) tanpa mengubah file kode sebelum disetujui.",
+      "Build a plain-language remediation preview following the 3 permission modes (strict, balanced by default, or auto) without editing any code files before approval.",
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Jalur folder proyek target" },
-        findingsPath: { type: "string", description: "Jalur file findings.json opsional" },
-        fixMode: { type: "string", enum: ["strict", "balanced", "auto"], description: "Mode izin perbaikan (bawaan: balanced)" },
-        decisions: { type: "object", description: "Peta persetujuan/penolakan per finding_id opsional" },
-        outDir: { type: "string", description: "Folder penyimpanan rencana perbaikan opsional" }
+        targetDir: { type: "string", description: "Path to the target project directory" },
+        findingsPath: { type: "string", description: "Optional path to findings.json" },
+        fixMode: { type: "string", enum: ["strict", "balanced", "auto"], description: "Remediation permission mode (default: balanced)" },
+        decisions: { type: "object", description: "Optional map of approval or rejection decisions per finding_id" },
+        outDir: { type: "string", description: "Optional folder to save remediation plan artifacts" }
       },
       required: ["targetDir"]
     }
@@ -116,20 +116,20 @@ export const MCP_TOOLS = [
   {
     name: "aisg_verify_fix",
     description:
-      "Jalankan tes ulang otomatis memakai pemindai nyata dan pemeriksaan anti-regresi sesudah perbaikan diterapkan. Menolak status selesai tanpa bukti bersih.",
+      "Run automatic re-scans with real security tools and anti-regression checks after fixes are applied. Rejects fixed claims without verified clean proof.",
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Jalur folder proyek target" },
-        findingsPath: { type: "string", description: "Jalur findings.json sebelum perbaikan (opsional)" },
-        targetUrl: { type: "string", description: "URL aplikasi lokal/staging opsional untuk tes ulang OWASP ZAP" },
+        targetDir: { type: "string", description: "Path to the target project directory" },
+        findingsPath: { type: "string", description: "Optional pre-fix findings.json path" },
+        targetUrl: { type: "string", description: "Optional local/staging URL for OWASP ZAP live re-testing" },
         mode: { type: "string", enum: ["quick", "full"] },
         authHeader: { type: "string" },
         confirmStaging: { type: "boolean" },
         zapApiUrl: { type: "string" },
-        endpointChecks: { type: "array", description: "Daftar uji akses HTTP opsional untuk membuktikan celah logika" },
-        changedFiles: { type: "array", description: "Daftar jalur file relatif yang diperiksa keutuhan tulisannya" },
-        allowProjectTestScript: { type: "boolean", description: "Jalankan uji fitur bawaan proyek hanya jika disetujui pengguna" },
+        endpointChecks: { type: "array", description: "Optional list of HTTP endpoint checks to verify logic flaw fixes" },
+        changedFiles: { type: "array", description: "List of relative file paths to check syntax integrity" },
+        allowProjectTestScript: { type: "boolean", description: "Run the target project's own test script only with explicit user approval" },
         outDir: { type: "string" }
       },
       required: ["targetDir"]
@@ -138,11 +138,11 @@ export const MCP_TOOLS = [
   {
     name: "aisg_history",
     description:
-      "Baca riwayat audit keamanan AiSG dari waktu ke waktu untuk satu proyek (status LOLOS/DIBLOKIR, temuan terbuka, selesai teruji, dan pengecualian).",
+      "Read the AiSG security audit history over time for a project (PASSED/BLOCKED status, open issues, verified fixes, and waived exceptions).",
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Jalur folder proyek target" }
+        targetDir: { type: "string", description: "Path to the target project directory" }
       },
       required: ["targetDir"]
     }
@@ -153,7 +153,7 @@ function loadAiFindingsSafe(aiFindingsPath) {
   if (!aiFindingsPath) return [];
   const abs = path.resolve(aiFindingsPath);
   const raw = readTextSafe(abs);
-  if (!raw) throw new Error("File temuan AI tidak dapat dibaca atau melebihi batas ukuran.");
+  if (!raw) throw new Error("Could not read AI findings file or it exceeded the size limit.");
   const parsed = JSON.parse(raw);
   if (Array.isArray(parsed)) return parsed;
   if (Array.isArray(parsed?.findings)) return parsed.findings;
@@ -167,10 +167,10 @@ export async function callMcpTool(name, args = {}) {
   }
 
   if (name === "aisg_scan") {
-    if (!args.targetDir) throw new Error("Parameter targetDir wajib diisi.");
+    if (!args.targetDir) throw new Error("Parameter targetDir is required.");
     const targetDir = path.resolve(args.targetDir);
     if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
-      throw new Error(`Folder proyek tidak ditemukan: ${targetDir}`);
+      throw new Error(`Project directory not found: ${targetDir}`);
     }
 
     const sastEngine = args.sastEngine === "semgrep" ? "semgrep" : "opengrep";
@@ -178,7 +178,7 @@ export async function callMcpTool(name, args = {}) {
     if (!toolCheck.complete) {
       return {
         gate_status: "BLOCKED",
-        error: "Alat pemeriksa wajib belum terpasang lengkap. Jangan memasang otomatis tanpa persetujuan pengguna.",
+        error: "Required security tools are missing. Do not install tools automatically without user approval.",
         missing_tools: toolCheck.missing,
         tools: toolCheck.tools
       };
@@ -231,10 +231,10 @@ export async function callMcpTool(name, args = {}) {
   }
 
   if (name === "aisg_scan_live") {
-    if (!args.targetUrl) throw new Error("Parameter targetUrl wajib diisi.");
+    if (!args.targetUrl) throw new Error("Parameter targetUrl is required.");
     const targetDir = args.targetDir ? path.resolve(args.targetDir) : null;
     if (targetDir && (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory())) {
-      throw new Error(`Folder proyek tidak ditemukan: ${targetDir}`);
+      throw new Error(`Project directory not found: ${targetDir}`);
     }
 
     const mode = args.mode === "full" ? "full" : "quick";
@@ -313,16 +313,16 @@ export async function callMcpTool(name, args = {}) {
   }
 
   if (name === "aisg_check_gate") {
-    if (!args.targetDir) throw new Error("Parameter targetDir wajib diisi.");
+    if (!args.targetDir) throw new Error("Parameter targetDir is required.");
     const targetDir = path.resolve(args.targetDir);
     const findingsPath = args.findingsPath
       ? path.resolve(args.findingsPath)
       : findLatestReportFile(targetDir, "findings.json");
     if (!findingsPath || !fs.existsSync(findingsPath)) {
-      throw new Error("Belum ditemukan findings.json untuk proyek tersebut. Jalankan aisg_scan terlebih dahulu.");
+      throw new Error("No findings.json found for this project yet. Run aisg_scan first.");
     }
     const raw = readTextSafe(findingsPath);
-    if (!raw) throw new Error("File findings.json tidak dapat dibaca.");
+    if (!raw) throw new Error("Could not read findings.json file.");
     const parsed = JSON.parse(raw);
     const gateResult = evaluateGate({
       targetDir,
@@ -345,22 +345,22 @@ export async function callMcpTool(name, args = {}) {
       reportPath = findLatestReportFile(path.resolve(args.targetDir), "REPORT.md");
     }
     if (!reportPath || !fs.existsSync(reportPath)) {
-      throw new Error("File REPORT.md tidak ditemukan. Jalankan aisg_scan atau aisg_scan_live terlebih dahulu.");
+      throw new Error("REPORT.md file not found. Run aisg_scan or aisg_scan_live first.");
     }
 
     const reportsBaseReal = fs.existsSync(getReportsBaseDir())
       ? fs.realpathSync(getReportsBaseDir())
       : null;
     if (reportsBaseReal && path.basename(reportPath) !== "REPORT.md") {
-      throw new Error("Hanya file laporan REPORT.md yang diizinkan dibaca melalui alat ini.");
+      throw new Error("Only REPORT.md files can be read through this tool.");
     }
     if (reportsBaseReal && !args.reportPath) {
       const check = resolveInsideRoot(reportsBaseReal, reportPath);
-      if (!check.safe) throw new Error("Akses ditolak karena jalur laporan keluar dari folder pusat AiSG.");
+      if (!check.safe) throw new Error("Access denied: report path escapes the central AiSG reports folder.");
     }
 
     const content = readTextSafe(reportPath);
-    if (!content) throw new Error("Laporan REPORT.md terlalu besar atau tidak valid.");
+    if (!content) throw new Error("REPORT.md file is too large or invalid.");
     return {
       report_path: reportPath,
       report_markdown: sanitizeOutputText(content)
@@ -368,19 +368,19 @@ export async function callMcpTool(name, args = {}) {
   }
 
   if (name === "aisg_fix_plan") {
-    if (!args.targetDir) throw new Error("Parameter targetDir wajib diisi.");
+    if (!args.targetDir) throw new Error("Parameter targetDir is required.");
     const targetDir = path.resolve(args.targetDir);
     if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
-      throw new Error(`Folder proyek tidak ditemukan: ${targetDir}`);
+      throw new Error(`Project directory not found: ${targetDir}`);
     }
     const findingsPath = args.findingsPath
       ? path.resolve(args.findingsPath)
       : findLatestReportFile(targetDir, "findings.json");
     if (!findingsPath || !fs.existsSync(findingsPath)) {
-      throw new Error("Belum ditemukan findings.json untuk proyek tersebut. Jalankan aisg_scan terlebih dahulu.");
+      throw new Error("No findings.json found for this project yet. Run aisg_scan first.");
     }
     const raw = readTextSafe(findingsPath);
-    if (!raw) throw new Error("File findings.json tidak dapat dibaca.");
+    if (!raw) throw new Error("Could not read findings.json file.");
     const prevData = JSON.parse(raw);
 
     const plan = buildFixPlan({
@@ -405,19 +405,19 @@ export async function callMcpTool(name, args = {}) {
   }
 
   if (name === "aisg_verify_fix") {
-    if (!args.targetDir) throw new Error("Parameter targetDir wajib diisi.");
+    if (!args.targetDir) throw new Error("Parameter targetDir is required.");
     const targetDir = path.resolve(args.targetDir);
     if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
-      throw new Error(`Folder proyek tidak ditemukan: ${targetDir}`);
+      throw new Error(`Project directory not found: ${targetDir}`);
     }
     const findingsPath = args.findingsPath
       ? path.resolve(args.findingsPath)
       : findLatestReportFile(targetDir, "findings.json");
     if (!findingsPath || !fs.existsSync(findingsPath)) {
-      throw new Error("Belum ditemukan findings.json sebelum perbaikan. Jalankan aisg_scan terlebih dahulu.");
+      throw new Error("No pre-fix findings.json found for this project yet. Run aisg_scan first.");
     }
     const raw = readTextSafe(findingsPath);
-    if (!raw) throw new Error("File findings.json tidak dapat dibaca.");
+    if (!raw) throw new Error("Could not read findings.json file.");
     const prevData = JSON.parse(raw);
 
     return verifyFixesAndRetest({
@@ -436,7 +436,7 @@ export async function callMcpTool(name, args = {}) {
   }
 
   if (name === "aisg_history") {
-    if (!args.targetDir) throw new Error("Parameter targetDir wajib diisi.");
+    if (!args.targetDir) throw new Error("Parameter targetDir is required.");
     const targetDir = path.resolve(args.targetDir);
     const hist = readProjectHistory(targetDir);
     return {
@@ -445,7 +445,7 @@ export async function callMcpTool(name, args = {}) {
     };
   }
 
-  throw new Error(`Alat MCP tidak dikenal: ${name}`);
+  throw new Error(`Unknown MCP tool: ${name}`);
 }
 
 export async function handleRpcMessage(msg) {
@@ -454,7 +454,7 @@ export async function handleRpcMessage(msg) {
       return {
         jsonrpc: "2.0",
         id: msg.id ?? null,
-        error: { code: -32600, message: "Permintaan JSON-RPC tidak valid." }
+        error: { code: -32600, message: "Invalid JSON-RPC request." }
       };
     }
     return null;
@@ -516,7 +516,7 @@ export async function handleRpcMessage(msg) {
   return {
     jsonrpc: "2.0",
     id: msg.id,
-    error: { code: -32601, message: `Metode tidak ditemukan: ${msg.method}` }
+    error: { code: -32601, message: `Method not found: ${msg.method}` }
   };
 }
 
@@ -540,7 +540,7 @@ export function startStdioMcpServer(input = process.stdin, output = process.stdo
       msg = JSON.parse(rawText);
     } catch {
       sendMessage(
-        { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Format JSON tidak valid." } },
+        { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid JSON syntax." } },
         useContentLength
       );
       return;
@@ -553,7 +553,7 @@ export function startStdioMcpServer(input = process.stdin, output = process.stdo
       process.stderr.write(`[aisg-mcp] error: ${err.message}\n`);
       if (Object.prototype.hasOwnProperty.call(msg, "id")) {
         sendMessage(
-          { jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "Kesalahan internal pelayan MCP." } },
+          { jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "Internal MCP server error." } },
           useContentLength
         );
       }

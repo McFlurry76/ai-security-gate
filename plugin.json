@@ -2,11 +2,11 @@
   "name": "aisg",
   "displayName": "AiSG (AI Security Gate)",
   "version": "1.0.0",
-  "description": "Pemeriksaan keamanan otomatis lintas proyek untuk hasil kerja AI coding agent sebelum aplikasi dipakai atau ditayangkan.",
+  "description": "Automated cross-project security gate for AI-generated applications before they go live or ship to users.",
   "license": "MIT",
   "suggestedPrompts": [
-    "Audit keamanan proyek ini pakai AiSG",
-    "Cek kelengkapan alat pemindai AiSG di komputer ini",
-    "Cek ulang status gerbang keamanan AiSG setelah perbaikan"
+    "Audit security of this project with AiSG",
+    "Check AiSG scanner readiness on this machine",
+    "Verify security gate status after fixes"
   ]
 }

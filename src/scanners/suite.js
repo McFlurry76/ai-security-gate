@@ -4,7 +4,7 @@ import { runOsvScanner } from "./osv.js";
 import { runTrivyScanner } from "./trivy.js";
 
 /**
- * Menjalankan rangkaian pemindai statis (wajib + OSV-Scanner opsional) secara paralel.
+ * Runs the static security scanner suite (mandatory tools plus optional OSV-Scanner) in parallel.
  */
 export async function runStaticSecuritySuite({
   toolCheck,

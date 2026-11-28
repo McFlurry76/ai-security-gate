@@ -50,21 +50,21 @@ export function validateLiveTarget(targetUrl, options = {}) {
   } catch {
     return {
       allowed: false,
-      reason: "Alamat tujuan bukan URL yang valid."
+      reason: "Target address is not a valid URL."
     };
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return {
       allowed: false,
-      reason: `Protokol '${parsed.protocol}' ditolak. Pengujian menyala hanya mendukung http atau https.`
+      reason: `Protocol '${parsed.protocol}' rejected. Live scanning only supports http or https.`
     };
   }
 
   if (parsed.username || parsed.password) {
     return {
       allowed: false,
-      reason: "Alamat tujuan tidak boleh memuat username atau password di dalam URL."
+      reason: "Target URL must not embed a username or password."
     };
   }
 
@@ -98,8 +98,8 @@ export function validateLiveTarget(targetUrl, options = {}) {
     allowed: false,
     hostname: host,
     reason:
-      `Pagar pengaman menolak pengujian ke '${host}'. ` +
-      "Pengujian aplikasi menyala hanya diizinkan ke alamat lokal (localhost/127.0.0.1) atau server uji terdaftar dengan konfirmasi eksplisit pemilik."
+      `Target guard blocked live scan to '${host}'. ` +
+      "Live scanning is allowed only against local loopback addresses (localhost/127.0.0.1) or explicitly registered staging hosts with owner confirmation."
   };
 }
 

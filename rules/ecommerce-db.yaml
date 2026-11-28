@@ -2,13 +2,13 @@ rules:
   - id: aisg-js-client-trusted-payment-amount
     languages: [javascript, typescript]
     severity: ERROR
-    message: Nominal harga, total tagihan, atau diskon diambil langsung dari kiriman browser atau permintaan pengguna saat transaksi.
+    message: Payment total, price, or discount is read directly from client request payloads during checkout or payment processing.
     metadata:
       category: ecommerce
       cwe: CWE-602
       owasp: OWASP-A04
-      impact: Pembeli dapat mengubah harga barang atau total tagihan menjadi sangat kecil atau bernilai nol sebelum membayar.
-      remediation: Hitung ulang harga satuan, diskon, ongkos kirim, dan total tagihan di server berdasarkan data produk di database.
+      impact: Buyers can manipulate browser requests to pay near zero or negative amounts for orders.
+      remediation: Recompute item prices, discounts, shipping, and order totals strictly on the server from authoritative database records.
     pattern-either:
       - pattern: $REQ.body.total
       - pattern: $REQ.body.totalAmount
@@ -24,13 +24,13 @@ rules:
   - id: aisg-js-unsafe-orm-raw-sql
     languages: [javascript, typescript]
     severity: ERROR
-    message: Pemanggilan query mentah ORM yang berisiko memicu penyusupan perintah database jika menerima masukan luar.
+    message: Unsafe raw ORM query method used, risking SQL injection if any external input reaches it.
     metadata:
       category: database
       cwe: CWE-89
       owasp: OWASP-A03
-      impact: Penyerang dapat menyelipkan perintah SQL berbahaya melalui query mentah tersebut.
-      remediation: Gunakan method query berparameter yang aman (seperti $queryRaw dengan template bertag Prisma) dan hindari penyusunan teks mentah.
+      impact: Attackers can inject arbitrary SQL statements through the raw database query.
+      remediation: Use safe parameterized ORM queries such as tagged template $queryRaw in Prisma and avoid raw string execution.
     pattern-either:
       - pattern: $PRISMA.$queryRawUnsafe(...)
       - pattern: $PRISMA.$executeRawUnsafe(...)
@@ -40,13 +40,13 @@ rules:
   - id: aisg-js-hardcoded-secret-fallback
     languages: [javascript, typescript]
     severity: ERROR
-    message: Variabel rahasia memakai nilai teks cadangan langsung di dalam kode sumber.
+    message: Sensitive environment secret includes a hardcoded fallback string directly inside source code.
     metadata:
       category: secrets
       cwe: CWE-798
       owasp: OWASP-A07
-      impact: Jika variabel lingkungan lupa diisi saat tayang, aplikasi berjalan memakai kunci bawaan yang diketahui umum dari kode.
-      remediation: Hapus nilai cadangan dan wajibkan aplikasi berhenti jika variabel rahasia belum diatur di server.
+      impact: If the server environment variable is missing in production, the app silently runs with a publicly known key.
+      remediation: Remove hardcoded fallback values and fail fast at startup if required server secrets are unset.
     pattern-either:
       - pattern: process.env.JWT_SECRET || "..."
       - pattern: process.env.STRIPE_SECRET_KEY || "..."

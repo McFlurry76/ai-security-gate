@@ -30,7 +30,7 @@ export function getDefaultPluginTargetDir(options = {}) {
 }
 
 /**
- * Menyalin bundel plugin AiSG ke folder plugin Antigravity sebagai salinan folder nyata.
+ * Copies the AiSG plugin bundle into the Antigravity plugins folder as a real directory copy.
  */
 export async function installPluginToAntigravity(options = {}) {
   const sourceDir = path.resolve(options.sourceDir || AISG_ROOT_DIR);
@@ -43,7 +43,7 @@ export async function installPluginToAntigravity(options = {}) {
       requiresApproval: true,
       sourceDir,
       targetDir,
-      message: `Rencana pemasangan plugin AiSG dari ${sourceDir} ke ${targetDir}.`
+      message: `Planned AiSG plugin installation from ${sourceDir} to ${targetDir}.`
     };
   }
 
@@ -52,7 +52,7 @@ export async function installPluginToAntigravity(options = {}) {
     if (typeof options.confirmFn === "function") {
       approved = await options.confirmFn({ sourceDir, targetDir });
     } else if (process.stdin.isTTY) {
-      approved = await promptApproval(`Salin plugin AiSG ke "${targetDir}"? [y/N]: `);
+      approved = await promptApproval(`Copy the AiSG plugin bundle into "${targetDir}"? [y/N]: `);
     }
   }
 
@@ -63,7 +63,7 @@ export async function installPluginToAntigravity(options = {}) {
       requiresApproval: true,
       sourceDir,
       targetDir,
-      message: "Pemasangan plugin dibatalkan karena belum ada persetujuan pengguna."
+      message: "Plugin installation canceled because explicit user approval was not given."
     };
   }
 
@@ -100,12 +100,12 @@ export async function installPluginToAntigravity(options = {}) {
     sourceDir,
     targetDir,
     copiedItems,
-    message: `Plugin AiSG berhasil disalin ke ${targetDir}.`
+    message: `AiSG plugin bundle copied successfully to ${targetDir}.`
   };
 }
 
 /**
- * Menyalin template GitHub Actions AiSG ke .github/workflows/aisg-gate.yml proyek target.
+ * Copies the AiSG GitHub Actions workflow template into .github/workflows/aisg-gate.yml in the target project.
  */
 export async function initGithubActionsWorkflow({
   targetDir,
@@ -117,10 +117,10 @@ export async function initGithubActionsWorkflow({
 }) {
   const absTarget = path.resolve(targetDir);
   if (!fs.existsSync(absTarget) || !fs.statSync(absTarget).isDirectory()) {
-    throw new Error(`Folder proyek target tidak ditemukan: ${absTarget}`);
+    throw new Error(`Target project directory not found: ${absTarget}`);
   }
   if (!fs.existsSync(sourceWorkflow)) {
-    throw new Error(`Template workflow GitHub Actions tidak ditemukan: ${sourceWorkflow}`);
+    throw new Error(`GitHub Actions workflow template not found: ${sourceWorkflow}`);
   }
 
   const workflowsDir = path.join(absTarget, ".github", "workflows");
@@ -132,7 +132,7 @@ export async function initGithubActionsWorkflow({
       ok: false,
       alreadyExists: true,
       destFile,
-      message: "File .github/workflows/aisg-gate.yml sudah ada; tambahkan --force jika ingin menimpanya."
+      message: "File .github/workflows/aisg-gate.yml already exists; add --force to overwrite it."
     };
   }
 
@@ -142,7 +142,7 @@ export async function initGithubActionsWorkflow({
       dryRun: true,
       requiresApproval: true,
       destFile,
-      message: `Rencana menyalin alur GitHub Actions ke ${destFile}.`
+      message: `Planned copying GitHub Actions workflow to ${destFile}.`
     };
   }
 
@@ -151,7 +151,7 @@ export async function initGithubActionsWorkflow({
     if (typeof confirmFn === "function") {
       approved = await confirmFn({ destFile });
     } else if (process.stdin.isTTY) {
-      approved = await promptApproval(`Tambahkan file penjaga GitHub ke "${destFile}"? [y/N]: `);
+      approved = await promptApproval(`Add the AiSG GitHub guard workflow file to "${destFile}"? [y/N]: `);
     }
   }
 
@@ -161,7 +161,7 @@ export async function initGithubActionsWorkflow({
       declined: true,
       requiresApproval: true,
       destFile,
-      message: "Penyalinan workflow GitHub dibatalkan karena belum ada persetujuan pengguna."
+      message: "GitHub workflow copy canceled because explicit user approval was not given."
     };
   }
 
@@ -170,6 +170,6 @@ export async function initGithubActionsWorkflow({
   return {
     ok: true,
     destFile,
-    message: `Template penjaga GitHub berhasil disalin ke ${destFile}.`
+    message: `AiSG GitHub guard workflow copied successfully to ${destFile}.`
   };
 }

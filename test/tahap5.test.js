@@ -59,7 +59,7 @@ test("GitHub Actions simulation blocks vulnerable PR, writes redacted step summa
   const dummySecret = "sk_live_ciuji_" + "1234567890abcdef";
   try {
     fs.mkdirSync(path.join(repoDir, "src"), { recursive: true });
-    fs.writeFileSync(path.join(repoDir, "package.json"), JSON.stringify({ name: "proyek-ci-uji", version: "1.0.0" }));
+    fs.writeFileSync(path.join(repoDir, "package.json"), JSON.stringify({ name: "sample-ci-repo", version: "1.0.0" }));
     const cfgFile = path.join(repoDir, "src", "config.js");
     const routeFile = path.join(repoDir, "src", "orders.js");
     fs.writeFileSync(cfgFile, `export const PAY_KEY = "${dummySecret}";\n`);
@@ -75,8 +75,8 @@ test("GitHub Actions simulation blocks vulnerable PR, writes redacted step summa
     assert.equal(failJson.gate_status, "BLOCKED");
 
     const summaryAfterFail = fs.readFileSync(summaryFile, "utf8");
-    assert.ok(summaryAfterFail.includes("## Blok 1: Ringkasan Status"));
-    assert.ok(summaryAfterFail.includes("DIBLOKIR"));
+    assert.ok(summaryAfterFail.includes("## Block 1: Status Summary"));
+    assert.ok(summaryAfterFail.includes("BLOCKED"));
     assert.ok(!summaryAfterFail.includes(dummySecret));
     assert.equal(findPotentialUnredactedSecrets(summaryAfterFail).length, 0);
 
@@ -170,13 +170,13 @@ test("release documentation, license, and templates are clean of leaked secrets 
   const docFiles = [
     path.join(PROJECT_ROOT, "LICENSE"),
     path.join(PROJECT_ROOT, "README.md"),
-    path.join(PROJECT_ROOT, "docs", "PANDUAN-PEMULA.md"),
+    path.join(PROJECT_ROOT, "docs", "BEGINNER-GUIDE.md"),
     path.join(PROJECT_ROOT, "templates", "gitignore", ".aisg.gitignore.example"),
     path.join(PROJECT_ROOT, "templates", "exceptions", ".aisg-live.example.json")
   ];
 
   for (const f of docFiles) {
-    assert.equal(fs.existsSync(f), true, `File rilis wajib ada: ${f}`);
+    assert.equal(fs.existsSync(f), true, `Required release file missing: ${f}`);
     const txt = fs.readFileSync(f, "utf8");
     assert.equal(findPotentialUnredactedSecrets(txt).length, 0);
     assert.equal(txt.includes("\u2014"), false);

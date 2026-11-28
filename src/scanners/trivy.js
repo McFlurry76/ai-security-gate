@@ -38,7 +38,7 @@ export async function runTrivyScanner({
     return {
       tool: "trivy",
       status: "timeout",
-      error: "Pemeriksaan Trivy melewati batas waktu 2 menit",
+      error: "Trivy scan exceeded the 2-minute timeout",
       rawResults: []
     };
   }
@@ -47,7 +47,7 @@ export async function runTrivyScanner({
     return {
       tool: "trivy",
       status: "failed",
-      error: res.stderr.trim() || `Trivy gagal (kode ${res.exitCode})`,
+      error: res.stderr.trim() || `Trivy failed (exit code ${res.exitCode})`,
       rawResults: []
     };
   }
@@ -63,7 +63,7 @@ export async function runTrivyScanner({
     return {
       tool: "trivy",
       status: "failed",
-      error: `Gagal membaca hasil JSON Trivy: ${err.message}`,
+      error: `Failed to parse Trivy JSON output: ${err.message}`,
       rawResults: []
     };
   }

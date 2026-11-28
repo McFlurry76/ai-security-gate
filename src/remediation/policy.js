@@ -11,19 +11,19 @@ const PROTECTED_EXACT_NAMES = new Set([
 
 const SENSITIVE_RULES = [
   {
-    reason: "Menyentuh area login, sesi masuk, atau hak akses pengguna",
+    reason: "Touches user login, active session, or access control",
     pattern: /(^|[/_.-])(auth|login|signin|signup|register|session|token|jwt|oauth|rbac|permission|role|admin|acl|middleware)([/_.-]|$)/i
   },
   {
-    reason: "Menyentuh alur harga, keranjang belanja, kupon, dompet, atau pembayaran",
+    reason: "Touches pricing, shopping cart, coupons, wallet balances, or payments",
     pattern: /(^|[/_.-])(checkout|payment|pay|webhook|cart|coupon|promo|discount|order|orders|wallet|balance|refund|invoice|stripe|midtrans|xendit|price)([/_.-]|$)/i
   },
   {
-    reason: "Menyentuh database, kueri data, skema, atau cadangan data",
+    reason: "Touches database queries, schemas, migrations, or backups",
     pattern: /(^|[/_.-])(db|database|sql|prisma|drizzle|sequelize|knex|mongoose|migration|schema|query|backup|dump)([/_.-]|$)/i
   },
   {
-    reason: "Menyentuh file konfigurasi rahasia atau kredensial layanan",
+    reason: "Touches secret configuration or service credentials",
     pattern: /(^|[/_.-])(\.env|secret|secrets|credential|credentials|apikey|private[_-]?key)([/_.-]|$)/i
   }
 ];
@@ -53,9 +53,9 @@ export function classifySensitiveArea(finding) {
   const contextText = `${finding?.title || ""} ${finding?.summary || ""}`;
   const reasons = new Set();
 
-  if (category === "secrets") reasons.add("Berkaitan langsung dengan kunci rahasia atau kredensial");
-  if (category === "database") reasons.add("Berkaitan dengan database atau perintah pengambilan data");
-  if (category === "ecommerce") reasons.add("Berkaitan dengan alur belanja, harga, pesanan, atau pembayaran");
+  if (category === "secrets") reasons.add("Directly involves secret keys or credentials");
+  if (category === "database") reasons.add("Involves database connections or data queries");
+  if (category === "ecommerce") reasons.add("Involves shopping, pricing, order, or payment flows");
 
   for (const rule of SENSITIVE_RULES) {
     if (rule.pattern.test(file) || rule.pattern.test(contextText)) {
@@ -82,7 +82,7 @@ export function evaluateFixPermission({ mode = "balanced", finding, approved = f
       sensitive: true,
       sensitiveReasons: sensitivity.reasons,
       requiresApproval: true,
-      reason: "File kendali keamanan AiSG atau file rahasia dilarang diubah otomatis; tangani langsung oleh pemilik proyek."
+      reason: "AiSG security control files and raw secret files cannot be edited automatically; handle them directly as the project owner."
     };
   }
 
@@ -95,7 +95,7 @@ export function evaluateFixPermission({ mode = "balanced", finding, approved = f
         sensitive: sensitivity.sensitive,
         sensitiveReasons: sensitivity.reasons,
         requiresApproval: true,
-        reason: "Mode Ketat: disetujui oleh pemilik proyek untuk diubah."
+        reason: "Strict Mode: approved by the project owner for editing."
       };
     }
     return {
@@ -105,7 +105,7 @@ export function evaluateFixPermission({ mode = "balanced", finding, approved = f
       sensitive: sensitivity.sensitive,
       sensitiveReasons: sensitivity.reasons,
       requiresApproval: true,
-      reason: "Mode Ketat: menunggu persetujuan Anda sebelum satu baris kode pun boleh diubah."
+      reason: "Strict Mode: waiting for your explicit approval before any line of code can be modified."
     };
   }
 
@@ -118,7 +118,7 @@ export function evaluateFixPermission({ mode = "balanced", finding, approved = f
         sensitive: true,
         sensitiveReasons: sensitivity.reasons,
         requiresApproval: true,
-        reason: `Mode Seimbang: menyentuh area sensitif (${sensitivity.reasons[0]}), wajib menunggu persetujuan Anda.`
+        reason: `Balanced Mode: touches a sensitive area (${sensitivity.reasons[0]}), so your approval is required first.`
       };
     }
     return {
@@ -129,8 +129,8 @@ export function evaluateFixPermission({ mode = "balanced", finding, approved = f
       sensitiveReasons: sensitivity.reasons,
       requiresApproval: sensitivity.sensitive,
       reason: sensitivity.sensitive
-        ? "Mode Seimbang: area sensitif sudah mendapat persetujuan pemilik proyek."
-        : "Mode Seimbang: perubahan kecil berisiko rendah diizinkan dan wajib dites ulang setelahnya."
+        ? "Balanced Mode: sensitive area edit has been approved by the project owner."
+        : "Balanced Mode: small, low-risk fix is allowed and must be re-tested afterward."
     };
   }
 
@@ -141,12 +141,12 @@ export function evaluateFixPermission({ mode = "balanced", finding, approved = f
     sensitive: sensitivity.sensitive,
     sensitiveReasons: sensitivity.reasons,
     requiresApproval: false,
-    reason: "Mode Otomatis Penuh: diizinkan menerapkan perbaikan langsung diikuti tes ulang wajib."
+    reason: "Full Auto Mode: direct fix edits are allowed, followed by mandatory re-testing."
   };
 }
 
 /**
- * Menerapkan suntingan terstruktur ke file target dengan pemeriksaan kebijakan per temuan.
+ * Applies structured edits to target files while enforcing per-finding permission rules.
  */
 export function applyApprovedEdits({
   targetDir,
@@ -170,8 +170,8 @@ export function applyApprovedEdits({
       ? {
           finding_id: planItem.finding_id,
           category: planItem.category,
-          title: planItem.title || planItem.apa_yang_bermasalah,
-          summary: planItem.apa_yang_bermasalah,
+          title: planItem.title || planItem.issue_summary,
+          summary: planItem.issue_summary,
           location: { file: edit.file || planItem.location?.file }
         }
       : {
@@ -202,7 +202,7 @@ export function applyApprovedEdits({
         file: pseudoFinding.location.file,
         applied: false,
         blocked: false,
-        reason: "File target tidak ditemukan.",
+        reason: "Target file not found.",
         timestamp: now.toISOString()
       });
       continue;
@@ -215,7 +215,7 @@ export function applyApprovedEdits({
         file: pseudoFinding.location.file,
         applied: false,
         blocked: true,
-        reason: "Jalur file keluar dari folder proyek target.",
+        reason: "File path escapes the target project directory.",
         timestamp: now.toISOString()
       });
       continue;
@@ -229,7 +229,7 @@ export function applyApprovedEdits({
           file: pseudoFinding.location.file,
           applied: false,
           blocked: false,
-          reason: "Bagian teks kode sasaran tidak cocok dengan isi file saat ini.",
+          reason: "Target code snippet does not match the current file content.",
           timestamp: now.toISOString()
         });
         continue;
@@ -244,7 +244,7 @@ export function applyApprovedEdits({
         file: pseudoFinding.location.file,
         applied: false,
         blocked: false,
-        reason: "Data suntingan belum menyertakan teks pengganti.",
+        reason: "Edit payload did not provide replacement text.",
         timestamp: now.toISOString()
       });
       continue;

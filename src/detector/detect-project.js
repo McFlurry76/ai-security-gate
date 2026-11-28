@@ -242,6 +242,6 @@ export function detectProject(projectPath) {
     signals: sampleSignals,
     notes: profileKnown
       ? []
-      : ["Jenis bahasa atau kerangka kerja proyek belum dikenali secara spesifik; pemeriksaan dasar universal tetap dijalankan."]
+      : ["No specific programming language or framework was recognized; universal baseline security checks will still run."]
   };
 }

@@ -47,7 +47,7 @@ test("3-mode remediation policy blocks strict and balanced sensitive edits until
     const excPath = path.join(workDir, ".aisg-exceptions.json");
 
     const origOrders = "const q = `SELECT * FROM orders WHERE id = '${req.params.id}'`;\n";
-    const origBanner = "el.innerHTML = '<span>Halo</span>';\n";
+    const origBanner = "el.innerHTML = '<span>Hello</span>';\n";
     fs.writeFileSync(ordersPath, origOrders);
     fs.writeFileSync(bannerPath, origBanner);
     fs.writeFileSync(excPath, JSON.stringify({ exceptions: [] }));
@@ -58,9 +58,9 @@ test("3-mode remediation policy blocks strict and balanced sensitive edits until
       category: "database",
       severity: "high",
       verification_status: "confirmed",
-      summary: "Query pesanan rentan SQL injection",
-      impact: "Data pesanan bisa bocor.",
-      remediation: "Gunakan parameter terpisah.",
+      summary: "Order query vulnerable to SQL injection",
+      impact: "Order data could be exposed.",
+      remediation: "Use parameterized queries.",
       location: { file: "src/routes/orders.js", start_line: 1, end_line: 1 }
     };
 
@@ -70,9 +70,9 @@ test("3-mode remediation policy blocks strict and balanced sensitive edits until
       category: "web",
       severity: "medium",
       verification_status: "confirmed",
-      summary: "Penggunaan innerHTML pada banner statis",
-      impact: "Risiko manipulasi tampilan.",
-      remediation: "Gunakan textContent.",
+      summary: "Use of innerHTML in static banner",
+      impact: "Risk of DOM manipulation.",
+      remediation: "Use textContent.",
       location: { file: "src/views/banner.js", start_line: 1, end_line: 1 }
     };
 
@@ -121,7 +121,7 @@ test("3-mode remediation policy blocks strict and balanced sensitive edits until
       decisions: {},
       edits: [
         { finding_id: "AISG-OPENGREP-001", target: "SELECT *", replacement: "SELECT id" },
-        { finding_id: "AISG-OPENGREP-002", target: "el.innerHTML = '<span>Halo</span>';", replacement: "el.textContent = 'Halo';" }
+        { finding_id: "AISG-OPENGREP-002", target: "el.innerHTML = '<span>Hello</span>';", replacement: "el.textContent = 'Hello';" }
       ]
     });
     assert.equal(balancedAttempt[0].applied, false);
@@ -135,7 +135,7 @@ test("3-mode remediation policy blocks strict and balanced sensitive edits until
       targetDir: workDir,
       planItems: balancedPlan.items,
       mode: "balanced",
-      decisions: { "AISG-OPENGREP-001": { status: "approved", decided_by: "Pemilik Proyek" } },
+      decisions: { "AISG-OPENGREP-001": { status: "approved", decided_by: "Project Owner" } },
       edits: [
         { finding_id: "AISG-OPENGREP-001", target: origOrders, replacement: "const q = 'SELECT * FROM orders WHERE id = ?';\n" }
       ]
@@ -154,8 +154,8 @@ test("fix preview writes redacted human plan and tracks approval/rejection decis
       targetDir: FIXTURE_DIR,
       mode: "balanced",
       decisions: {
-        "AISG-GITLEAKS-001": { status: "approved", decided_by: "Pemilik", note: "Setuju pindahkan ke env" },
-        "AISG-OPENGREP-001": { status: "rejected", decided_by: "Pemilik", note: "Ditunda" }
+        "AISG-GITLEAKS-001": { status: "approved", decided_by: "Owner", note: "Approved moving to env" },
+        "AISG-OPENGREP-001": { status: "rejected", decided_by: "Owner", note: "Deferred" }
       },
       findingsData: [
         {
@@ -164,9 +164,9 @@ test("fix preview writes redacted human plan and tracks approval/rejection decis
           category: "secrets",
           severity: "critical",
           verification_status: "confirmed",
-          summary: `Kunci bocor ${rawSecret}`,
-          impact: "Penyalahgunaan pembayaran.",
-          remediation: "Pindahkan ke process.env.STRIPE_SECRET_KEY.",
+          summary: `Leaked key ${rawSecret}`,
+          impact: "Payment gateway abuse.",
+          remediation: "Move to process.env.STRIPE_SECRET_KEY.",
           location: { file: "src/config/payment.js", start_line: 1, end_line: 1 }
         },
         {
@@ -175,9 +175,9 @@ test("fix preview writes redacted human plan and tracks approval/rejection decis
           category: "database",
           severity: "high",
           verification_status: "confirmed",
-          summary: "SQL injection pada pesanan",
-          impact: "Kebocoran seluruh pesanan.",
-          remediation: "Pakai parameterized query.",
+          summary: "SQL injection in orders query",
+          impact: "Database records exposed.",
+          remediation: "Use parameterized query.",
           location: { file: "src/routes/orders.js", start_line: 4, end_line: 6 }
         }
       ]
@@ -189,7 +189,7 @@ test("fix preview writes redacted human plan and tracks approval/rejection decis
     const written = writeFixPlanArtifacts({ targetDir: FIXTURE_DIR, plan, outDir: tmp });
     const previewMd = renderFixPreviewMarkdown(plan);
     assert.ok(!previewMd.includes(rawSecret));
-    assert.ok(previewMd.includes("DITOLAK PENGGUNA"));
+    assert.ok(previewMd.includes("REJECTED BY USER"));
     assert.ok(fs.existsSync(written.planJsonPath));
     assert.ok(fs.existsSync(written.planMdPath));
   } finally {
@@ -207,7 +207,7 @@ test("verifyFixesAndRetest rejects unproven claims and marks verified fixed only
   const checkServer = http.createServer((req, res) => {
     if (req.url === "/api/orders/other-user") {
       res.writeHead(403);
-      res.end(JSON.stringify({ error: "Dilarang mengakses pesanan orang lain" }));
+      res.end(JSON.stringify({ error: "Access to another user order denied" }));
       return;
     }
     res.writeHead(200);
@@ -220,7 +220,7 @@ test("verifyFixesAndRetest rejects unproven claims and marks verified fixed only
     fs.mkdirSync(path.join(workDir, "src"), { recursive: true });
     fs.writeFileSync(
       path.join(workDir, "package.json"),
-      JSON.stringify({ name: "uji-perbaikan", version: "1.0.0" })
+      JSON.stringify({ name: "fix-verify-sample", version: "1.0.0" })
     );
     const ordersFile = path.join(workDir, "src", "orders.js");
     fs.writeFileSync(
@@ -242,18 +242,18 @@ test("verifyFixesAndRetest rejects unproven claims and marks verified fixed only
       {
         finding_id: "AISG-AI-001",
         fingerprint: "ai:ecommerce:idor:src/orders.js:1",
-        title: "Celah IDOR pesanan",
+        title: "Order IDOR flaw",
         category: "ecommerce",
         severity: "critical",
         verification_status: "confirmed",
         source_tools: ["ai_hunter", "ai_verifier"],
         location: { file: "src/orders.js", start_line: 1, end_line: 1 },
-        summary: "Belum cek kepemilikan akun.",
-        impact: "Data pesanan terbuka.",
+        summary: "Missing ownership verification.",
+        impact: "Order records exposed.",
         redacted_evidence: "orders.js:1",
-        remediation: "Cek userId pemilik.",
+        remediation: "Verify record owner userId.",
         retest_status: "fixed_verified",
-        retest_evidence: "Klaim sepihak tanpa bukti tes ulang."
+        retest_evidence: "Unverified fixed claim without re-test proof."
       }
     ];
 
@@ -295,8 +295,8 @@ test("verifyFixesAndRetest rejects unproven claims and marks verified fixed only
     assert.equal(passedRetest.verified_fixed.length, 2);
     assert.equal(passedRetest.anti_regression.ok, true);
     const md = fs.readFileSync(passedRetest.report_md, "utf8");
-    assert.ok(md.includes("Temuan Terbukti Sudah Selesai (Terverifikasi Tes Ulang)"));
-    assert.ok(md.includes("Catatan Perbaikan, Tes Ulang, dan Anti-Regresi"));
+    assert.ok(md.includes("Verified Fixed Findings (Confirmed by Re-Test)"));
+    assert.ok(md.includes("Remediation, Re-Test, and Anti-Regression Notes"));
   } finally {
     await new Promise((resolve) => checkServer.close(resolve));
     if (prevReports === undefined) delete process.env.AISG_REPORTS_DIR;

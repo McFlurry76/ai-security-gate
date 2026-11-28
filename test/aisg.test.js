@@ -113,18 +113,18 @@ test("detectProject identifies stack/domains passively, skips ignored folders, a
 
 test("redaction helper hides raw credentials and sanitizeOutputText masks leaks", () => {
   const fakeStripe = "sk_live_" + "AbCdEf1234567890XyZ";
-  const desc = describeRedactedSecret(fakeStripe, "Kunci Stripe");
+  const desc = describeRedactedSecret(fakeStripe, "Stripe API Key");
   assert.ok(!desc.includes(fakeStripe));
   assert.ok(desc.includes("sk_l..."));
 
-  const dirtyText = `Token bocor: ${fakeStripe} dan db postgres://admin:supersecret@localhost:5432/shop`;
+  const dirtyText = `Leaked token: ${fakeStripe} and db postgres://admin:supersecret@localhost:5432/shop`;
   const cleanText = sanitizeOutputText(dirtyText);
   assert.ok(!cleanText.includes(fakeStripe));
   assert.ok(!cleanText.includes("supersecret"));
   assert.equal(findPotentialUnredactedSecrets(cleanText).length, 0);
 });
 
-test("normalizeAllFindings enforces Guardrail 1 (AI Pembantah required for Critical/High) and deduplicates", () => {
+test("normalizeAllFindings enforces Guardrail 1 (Independent Verifier required for Critical/High) and deduplicates", () => {
   const rawGitleaks = [
     {
       File: path.join(FIXTURE_DIR, "src", "config", "payment.js"),
@@ -146,7 +146,7 @@ test("normalizeAllFindings enforces Guardrail 1 (AI Pembantah required for Criti
 
   const aiCandidates = [
     {
-      title: "IDOR pesanan tanpa AI Pembantah",
+      title: "Order IDOR without Independent Verifier",
       category: "ecommerce",
       severity: "critical",
       verification_status: "confirmed",
@@ -154,7 +154,7 @@ test("normalizeAllFindings enforces Guardrail 1 (AI Pembantah required for Criti
       location: { file: "src/routes/orders.js", start_line: 4, end_line: 8 }
     },
     {
-      title: "IDOR pesanan lolos AI Pembantah",
+      title: "Order IDOR confirmed by Independent Verifier",
       category: "ecommerce",
       severity: "critical",
       verification_status: "confirmed",
@@ -162,7 +162,7 @@ test("normalizeAllFindings enforces Guardrail 1 (AI Pembantah required for Criti
       location: { file: "src/routes/orders.js", start_line: 10, end_line: 12 }
     },
     {
-      title: "Dugaan tanpa baris kode",
+      title: "Suspected flaw without line number",
       category: "web",
       severity: "high",
       verification_status: "confirmed",
@@ -182,13 +182,13 @@ test("normalizeAllFindings enforces Guardrail 1 (AI Pembantah required for Criti
   // Duplicate gitleaks finding merged into 1.
   assert.equal(normalized.filter((f) => f.source_tools.includes("gitleaks")).length, 1);
 
-  const unverifiedCrit = normalized.find((f) => f.title === "IDOR pesanan tanpa AI Pembantah");
+  const unverifiedCrit = normalized.find((f) => f.title === "Order IDOR without Independent Verifier");
   assert.equal(unverifiedCrit.verification_status, "needs_validation");
 
-  const verifiedCrit = normalized.find((f) => f.title === "IDOR pesanan lolos AI Pembantah");
+  const verifiedCrit = normalized.find((f) => f.title === "Order IDOR confirmed by Independent Verifier");
   assert.equal(verifiedCrit.verification_status, "confirmed");
 
-  const noLine = normalized.find((f) => f.title === "Dugaan tanpa baris kode");
+  const noLine = normalized.find((f) => f.title === "Suspected flaw without line number");
   assert.equal(noLine.verification_status, "needs_validation");
 });
 
@@ -199,16 +199,16 @@ test("gate blocks active critical/high, honors valid exceptions, blocks when exp
       {
         finding_id: "AISG-AI-001",
         fingerprint: "ecommerce:orders:idor",
-        title: "Celah intip pesanan",
+        title: "Order IDOR exposure",
         category: "ecommerce",
         severity: "critical",
         verification_status: "confirmed",
         source_tools: ["ai_hunter", "ai_verifier"],
         location: { file: "src/routes/orders.js", start_line: 4, end_line: 10 },
-        summary: "Tidak cek pemilik.",
-        impact: "Data pesanan bocor.",
+        summary: "Missing ownership check.",
+        impact: "Order records leaked.",
         redacted_evidence: "orders.js:4",
-        remediation: "Cek userId.",
+        remediation: "Verify userId ownership.",
         retest_status: "pending",
         retest_evidence: null,
         reference_ids: ["CWE-639"]
@@ -228,8 +228,8 @@ test("gate blocks active critical/high, honors valid exceptions, blocks when exp
         exceptions: [
           {
             finding_id: "AISG-AI-001",
-            reason: "Lingkungan uji internal sementara",
-            approved_by: "Pemilik Proyek",
+            reason: "Temporary internal test environment",
+            approved_by: "Project Owner",
             expires_at: "2026-12-10"
           }
         ]
@@ -264,8 +264,8 @@ test("loadExceptions rejects missing fields and invalid calendar dates", () => {
       path.join(dir, ".aisg-exceptions.json"),
       JSON.stringify({
         exceptions: [
-          { finding_id: "AISG-1", reason: "", approved_by: "Adi", expires_at: "2026-12-10" },
-          { finding_id: "AISG-2", reason: "Alasan", approved_by: "Adi", expires_at: "2026-02-30" }
+          { finding_id: "AISG-1", reason: "", approved_by: "Alex", expires_at: "2026-12-10" },
+          { finding_id: "AISG-2", reason: "Deferral note", approved_by: "Alex", expires_at: "2026-02-30" }
         ]
       })
     );
@@ -318,11 +318,11 @@ test("writeAuditReports creates 4-block REPORT.md and findings.json in central f
     const md = fs.readFileSync(written.reportMdPath, "utf8");
     const jsonRaw = fs.readFileSync(written.findingsJsonPath, "utf8");
 
-    assert.ok(md.includes("## Blok 1: Ringkasan Status"));
-    assert.ok(md.includes("## Blok 2: Wajib Diperbaiki (Temuan Terbukti)"));
-    assert.ok(md.includes("## Blok 3: Perlu Dicek Ulang (Dugaan)"));
-    assert.ok(md.includes("## Blok 4: Catatan Pengecualian dan Riwayat"));
-    assert.ok(md.includes("**DIBLOKIR**"));
+    assert.ok(md.includes("## Block 1: Status Summary"));
+    assert.ok(md.includes("## Block 2: Must Fix (Confirmed Findings)"));
+    assert.ok(md.includes("## Block 3: Needs Review (Unconfirmed)"));
+    assert.ok(md.includes("## Block 4: Exceptions and Audit History"));
+    assert.ok(md.includes("**BLOCKED**"));
 
     assert.equal(findPotentialUnredactedSecrets(md).length, 0);
     assert.equal(findPotentialUnredactedSecrets(jsonRaw).length, 0);
@@ -357,16 +357,16 @@ test("CLI check-tools, setup --dry-run, and gate work cleanly end-to-end", () =>
           {
             finding_id: "AISG-AI-001",
             fingerprint: "test:1",
-            title: "Celah uji",
+            title: "Sample test flaw",
             category: "ecommerce",
             severity: "high",
             verification_status: "confirmed",
             source_tools: ["ai_hunter", "ai_verifier"],
             location: { file: "a.js", start_line: 1, end_line: 1 },
-            summary: "Uji.",
-            impact: "Uji.",
-            redacted_evidence: "Uji.",
-            remediation: "Uji.",
+            summary: "Sample summary.",
+            impact: "Sample impact.",
+            redacted_evidence: "Sample evidence.",
+            remediation: "Sample remediation.",
             retest_status: "pending",
             retest_evidence: null,
             reference_ids: []

@@ -33,7 +33,7 @@ function collectDefaultCheckFiles(targetDir, maxFiles = 200) {
 }
 
 /**
- * Memeriksa keutuhan tulisan file JSON dan JavaScript tanpa menjalankan kode target sama sekali.
+ * Checks JSON and JavaScript syntax integrity without executing any target project code.
  */
 export async function checkSafeSyntax(targetDir, candidateFiles = []) {
   const rootReal = fs.realpathSync(path.resolve(targetDir));
@@ -46,7 +46,7 @@ export async function checkSafeSyntax(targetDir, candidateFiles = []) {
     if (!fs.existsSync(abs)) continue;
     const safe = resolveInsideRoot(rootReal, abs);
     if (!safe.safe) {
-      errors.push({ file: rel, error: "Jalur file keluar dari folder proyek target." });
+      errors.push({ file: rel, error: "File path escapes the target project directory." });
       continue;
     }
 
@@ -58,7 +58,7 @@ export async function checkSafeSyntax(targetDir, candidateFiles = []) {
         JSON.parse(text);
         checked.push(rel);
       } catch (err) {
-        errors.push({ file: rel, error: `Format JSON rusak setelah perubahan: ${err.message}` });
+        errors.push({ file: rel, error: `Invalid JSON format after edits: ${err.message}` });
       }
       continue;
     }
@@ -73,7 +73,7 @@ export async function checkSafeSyntax(targetDir, candidateFiles = []) {
       if (!checkRes.ok) {
         errors.push({
           file: rel,
-          error: checkRes.stderr.trim() || "Susunan kode JavaScript salah ketik atau rusak setelah perubahan."
+          error: checkRes.stderr.trim() || "Broken JavaScript syntax after edits."
         });
       }
     }
@@ -124,7 +124,7 @@ export async function runAntiRegressionChecks({
   let functionalTest = {
     executed: false,
     ok: true,
-    note: "Uji fitur bawaan proyek tidak dijalankan otomatis (setelan aman bawaan)."
+    note: "Target project test script was not run automatically (safe default setting)."
   };
 
   if (allowProjectTestScript && targetDir) {
@@ -141,8 +141,8 @@ export async function runAntiRegressionChecks({
       executed: true,
       ok: res.ok,
       note: res.ok
-        ? "Uji fitur proyek yang Anda izinkan lulus tanpa eror."
-        : (res.stderr.trim() || res.stdout.trim() || `Uji fitur proyek gagal (kode ${res.exitCode}).`)
+        ? "User-approved project tests passed without errors."
+        : (res.stderr.trim() || res.stdout.trim() || `Project tests failed (exit code ${res.exitCode}).`)
     };
   }
 
