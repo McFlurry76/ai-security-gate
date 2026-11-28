@@ -8,7 +8,9 @@
     "aisg": "./src/cli.js"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "ci:verify": "node src/setup/ci-verify.js",
+    "check-upstream": "node src/setup/check-upstream.js"
   },
   "engines": {
     "node": ">=20.0.0"

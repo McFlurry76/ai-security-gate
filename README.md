@@ -8,7 +8,8 @@
   <a href="package.json"><img src="https://img.shields.io/badge/dependencies-0-14181D?style=flat-square" alt="Zero Dependencies" /></a>
   <a href="rules/"><img src="https://img.shields.io/badge/static%20rules-45%20MIT-D92D20?style=flat-square" alt="45 Custom MIT Rules" /></a>
   <a href="src/setup/clients.js"><img src="https://img.shields.io/badge/AI%20clients-23%20supported-14181D?style=flat-square" alt="23 AI Clients Supported" /></a>
-  <a href="test/"><img src="https://img.shields.io/badge/tests-47%2F47%20passing-16A34A?style=flat-square" alt="47 of 47 Tests Passing" /></a>
+  <a href="test/"><img src="https://img.shields.io/badge/tests-51%2F51%20passing-16A34A?style=flat-square" alt="51 of 51 Tests Passing" /></a>
+  <a href="appveyor.yml"><img src="https://img.shields.io/badge/CI-AppVeyor%20(Linux%20%2B%20Win)-14181D?style=flat-square" alt="AppVeyor CI Linux and Windows" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -172,5 +173,6 @@ The generated workflow from [templates/github-actions/aisg-gate.yml](templates/g
 
 - **Temporary Exceptions (Max 30 Days):** Run `node src/cli.js waive "/path/to/your-project"` (or copy [templates/exceptions/.aisg-exceptions.example.json](templates/exceptions/.aisg-exceptions.example.json)) to write `.aisg-exceptions.json` with an owner, reason, and expiration window between 1 and 30 days. Interactive mode previews changes and requires confirmation; waivers over 30 days or past expiration fail validation and re-block the gate.
 - **Non-Python `env/` Protection:** Both root and nested non-Python `env/` folders are scanned by default while real Python virtual environments continue to be skipped per relative path, and skipped build outputs are reported transparently.
-- **Protected CI Guard Files:** `.aisg-exceptions.json`, `.aisg-live.json`, `.github/workflows/*.yml`, `CODEOWNERS`, `rules/`, and real `.env` files are strictly blocked from automatic AI edits in every remediation mode.
+- **Protected CI Guard Files:** `.aisg-exceptions.json`, `.aisg-live.json`, `appveyor.yml`, `.github/workflows/*.yml`, `CODEOWNERS`, `rules/`, and real `.env` files are strictly blocked from automatic AI edits in every remediation mode.
+- **Repository Cloud CI & Upstream Checks:** AiSG itself runs cross-platform Linux and Windows verification on AppVeyor via [appveyor.yml](appveyor.yml) (`npm run ci:verify` + `npm test`), and you can compare pinned scanner tags against upstream releases anytime with `npm run check-upstream`.
 - **License:** Open source under the MIT License ([LICENSE](LICENSE)).

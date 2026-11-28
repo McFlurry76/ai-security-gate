@@ -1,0 +1,48 @@
+version: 1.1.{build}
+
+image:
+  - Ubuntu2204
+  - Visual Studio 2022
+
+skip_commits:
+  files:
+    - docs/**/*.png
+    - PENGERJAAN-TAHAP-*.md
+
+build: off
+
+for:
+  - matrix:
+      only:
+        - image: Ubuntu2204
+    install:
+      - sh: |
+          export NVM_DIR="$HOME/.nvm"
+          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          nvm install 22 >/dev/null
+          nvm alias default 22 >/dev/null
+          nvm use 22
+          node -v
+          npm -v
+    test_script:
+      - sh: |
+          export NVM_DIR="$HOME/.nvm"
+          [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+          nvm use 22 >/dev/null
+          node src/setup/ci-verify.js
+          npm test
+
+  - matrix:
+      only:
+        - image: Visual Studio 2022
+    install:
+      - ps: |
+          Install-Product node 22
+          node -v
+          npm -v
+    test_script:
+      - ps: |
+          node src/setup/ci-verify.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

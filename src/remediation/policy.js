@@ -6,7 +6,9 @@ export const FIX_MODES = ["strict", "balanced", "auto"];
 
 const PROTECTED_EXACT_NAMES = new Set([
   ".aisg-exceptions.json",
-  ".aisg-live.json"
+  ".aisg-live.json",
+  "appveyor.yml",
+  ".appveyor.yml"
 ]);
 
 const SENSITIVE_RULES = [

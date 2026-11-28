@@ -419,22 +419,27 @@ test("checkSafeSyntax verifies TypeScript and Python AST statically without exec
   }
 });
 
-test("AiSG repository own GitHub workflows stay safe, pinned, and free of unredacted secrets", () => {
-  const ciPath = path.join(PROJECT_ROOT, ".github", "workflows", "aisg-ci.yml");
-  const checkPath = path.join(PROJECT_ROOT, ".github", "workflows", "scanner-updates-check.yml");
+test("AiSG repository own CI workflows stay safe, pinned, and free of unredacted secrets", () => {
+  const ciPath = path.join(PROJECT_ROOT, "appveyor.yml");
+  const ciVerifyPath = path.join(PROJECT_ROOT, "src", "setup", "ci-verify.js");
+  const checkPath = path.join(PROJECT_ROOT, "src", "setup", "check-upstream.js");
   assert.equal(fs.existsSync(ciPath), true);
+  assert.equal(fs.existsSync(ciVerifyPath), true);
   assert.equal(fs.existsSync(checkPath), true);
 
   const ciText = fs.readFileSync(ciPath, "utf8");
+  const ciVerifyText = fs.readFileSync(ciVerifyPath, "utf8");
   const checkText = fs.readFileSync(checkPath, "utf8");
 
-  assert.ok(ciText.includes("ubuntu-latest"));
-  assert.ok(ciText.includes("windows-latest"));
-  assert.ok(ciText.includes("installPinnedTool"));
+  assert.ok(ciText.includes("Ubuntu2204"));
+  assert.ok(ciText.includes("Visual Studio 2022"));
+  assert.ok(ciText.includes("ci-verify.js"));
   assert.ok(ciText.includes("npm test"));
   assert.ok(!ciText.includes("releases/latest"));
 
+  assert.ok(ciVerifyText.includes("installPinnedTool"));
   assert.ok(checkText.includes("PINNED_TOOL_RELEASES"));
   assert.equal(findPotentialUnredactedSecrets(ciText).length, 0);
+  assert.equal(findPotentialUnredactedSecrets(ciVerifyText).length, 0);
   assert.equal(findPotentialUnredactedSecrets(checkText).length, 0);
 });
