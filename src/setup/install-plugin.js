@@ -3,6 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import {
+  copyAisgCoreBundle,
+  getAisgCoreDir,
+  installToClientAdapter,
+  listSupportedClients,
+  resolveRequestedClients
+} from "./clients.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const AISG_ROOT_DIR = path.resolve(__dirname, "..", "..");
@@ -171,5 +178,228 @@ export async function initGithubActionsWorkflow({
     ok: true,
     destFile,
     message: `AiSG GitHub guard workflow copied successfully to ${destFile}.`
+  };
+}
+
+export { listSupportedClients };
+
+function formatTargetSummaryLine(target) {
+  if (target.id === "antigravity") {
+    return `- ${target.name} (${target.id}): bundle -> ${target.pluginDir}`;
+  }
+  const mcpDesc = target.mcpPath ? `, MCP -> ${target.mcpPath}` : " (manual MCP snippet)";
+  return `- ${target.name} (${target.id}, ${target.scope}): skill -> ${target.skillDir}${mcpDesc}`;
+}
+
+function buildInstallSummaryMessage({ coreDir, results, manualSnippets, failedClients }) {
+  const lines = [];
+  if (coreDir) {
+    lines.push(`Shared AiSG runtime installed at ${coreDir}.`);
+  }
+  for (const item of results) {
+    if (item.id === "antigravity") {
+      lines.push(`- ${item.name} (${item.id}): ${item.ok ? `installed at ${item.pluginDir}` : item.message}`);
+      continue;
+    }
+    const mcp = item.mcpResult || {};
+    if (!item.ok) {
+      lines.push(`- ${item.name} (${item.id}): skill copied to ${item.skillDir}, MCP failed (${mcp.reason || "error"}).`);
+    } else if (mcp.manualSnippetRequired || mcp.skippedManual) {
+      lines.push(`- ${item.name} (${item.id}): skill copied to ${item.skillDir}, MCP needs manual paste${mcp.filePath ? ` into ${mcp.filePath}` : ""}.`);
+    } else {
+      const backupNote = mcp.backupPath ? ` (backup: ${mcp.backupPath})` : "";
+      lines.push(`- ${item.name} (${item.id}): skill -> ${item.skillDir}, MCP -> ${mcp.filePath}${backupNote}`);
+    }
+  }
+  for (const entry of manualSnippets) {
+    lines.push("");
+    lines.push(`[Manual MCP snippet for ${entry.name}${entry.reason ? `: ${entry.reason}` : ""}]`);
+    lines.push(entry.snippet);
+  }
+  if (failedClients.length > 0) {
+    lines.push("");
+    lines.push(`Completed with ${failedClients.length} client config error(s). Existing broken files were left untouched.`);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Installs AiSG skills and MCP server configuration to Antigravity or any supported AI client.
+ */
+export async function installPlugins(options = {}) {
+  const scope = String(options.scope || "global").trim().toLowerCase();
+  if (scope !== "global" && scope !== "project") {
+    return {
+      ok: false,
+      message: `Unsupported install scope '${options.scope}'. Use 'global' or 'project'.`
+    };
+  }
+
+  const rawClient = options.client ? String(options.client).trim() : "";
+  if ((!rawClient || rawClient.toLowerCase() === "antigravity") && scope === "global") {
+    return installPluginToAntigravity(options);
+  }
+  if (rawClient.toLowerCase() === "antigravity" && scope === "project") {
+    return {
+      ok: false,
+      message: "Antigravity plugin installation only supports global scope."
+    };
+  }
+
+  const sourceDir = path.resolve(options.sourceDir || AISG_ROOT_DIR);
+  const homeDir = options.homeDir || os.homedir();
+  const projectDir = path.resolve(options.projectDir || process.cwd());
+  const antigravityTargetDir = path.resolve(options.targetDir || getDefaultPluginTargetDir({ homeDir }));
+
+  let adapters;
+  try {
+    adapters = resolveRequestedClients(rawClient, {
+      homeDir,
+      platform: options.platform,
+      env: options.env,
+      projectDir,
+      profile: options.profile
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      message: err.message
+    };
+  }
+
+  if (adapters.length === 0) {
+    return {
+      ok: false,
+      noClientsDetected: true,
+      detected: [],
+      targets: [],
+      message: "No supported AI clients were detected on this machine. Run 'aisg install-plugin --list-clients' and pass --client <name>."
+    };
+  }
+
+  const hasNonAntigravity = adapters.some((adapter) => adapter.id !== "antigravity");
+  const coreDir = hasNonAntigravity ? getAisgCoreDir({ homeDir }) : null;
+  const plannedTargets = adapters.map((adapter) => {
+    if (adapter.id === "antigravity") {
+      return {
+        id: adapter.id,
+        name: adapter.name,
+        scope: "global",
+        pluginDir: antigravityTargetDir
+      };
+    }
+    const effectiveScope = scope === "project" && adapter.supportsProjectScope ? "project" : "global";
+    const targets = adapter.getTargets(effectiveScope);
+    return {
+      id: adapter.id,
+      name: adapter.name,
+      scope: effectiveScope,
+      skillDir: targets.skillDir,
+      mcpPath: targets.mcpPath || null
+    };
+  });
+
+  if (options.dryRun) {
+    const planLines = [
+      coreDir ? `Planned shared AiSG runtime bundle at ${coreDir}.` : "Planned Antigravity plugin installation.",
+      ...plannedTargets.map(formatTargetSummaryLine)
+    ];
+    return {
+      ok: false,
+      dryRun: true,
+      requiresApproval: true,
+      sourceDir,
+      coreDir,
+      targets: plannedTargets,
+      message: planLines.join("\n")
+    };
+  }
+
+  let approved = Boolean(options.yes);
+  if (!approved) {
+    if (typeof options.confirmFn === "function") {
+      approved = await options.confirmFn({ sourceDir, coreDir, targets: plannedTargets });
+    } else if (process.stdin.isTTY) {
+      const clientList = plannedTargets.map((item) => item.id).join(", ");
+      approved = await promptApproval(`Install AiSG skill and MCP configuration for [${clientList}]? [y/N]: `);
+    }
+  }
+
+  if (!approved) {
+    return {
+      ok: false,
+      declined: true,
+      requiresApproval: true,
+      sourceDir,
+      coreDir,
+      targets: plannedTargets,
+      message: "Plugin installation canceled because explicit user approval was not given."
+    };
+  }
+
+  if (!fs.existsSync(sourceDir)) {
+    throw new Error(`AiSG source folder not found: ${sourceDir}`);
+  }
+
+  if (hasNonAntigravity) {
+    copyAisgCoreBundle(sourceDir, coreDir);
+  }
+
+  const results = [];
+  for (const adapter of adapters) {
+    if (adapter.id === "antigravity") {
+      const agRes = await installPluginToAntigravity({
+        sourceDir,
+        targetDir: antigravityTargetDir,
+        homeDir,
+        yes: true
+      });
+      results.push({
+        id: "antigravity",
+        name: adapter.name,
+        scope: "global",
+        ok: agRes.ok,
+        pluginDir: agRes.targetDir,
+        copiedItems: agRes.copiedItems,
+        message: agRes.message
+      });
+      continue;
+    }
+
+    const res = installToClientAdapter({
+      adapter,
+      sourceDir,
+      coreDir,
+      scope
+    });
+    const itemOk = res.mcpResult ? (res.mcpResult.ok !== false || Boolean(res.mcpResult.skippedManual)) : true;
+    results.push({
+      id: res.id,
+      name: res.name,
+      scope: res.scope,
+      ok: itemOk,
+      skillDir: res.skillDir,
+      mcpResult: res.mcpResult
+    });
+  }
+
+  const manualSnippets = results
+    .filter((r) => r.mcpResult && r.mcpResult.snippet)
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      reason: r.mcpResult.reason || null,
+      snippet: r.mcpResult.snippet
+    }));
+  const failedClients = results.filter((r) => !r.ok);
+
+  return {
+    ok: failedClients.length === 0,
+    sourceDir,
+    coreDir,
+    results,
+    manualSnippets,
+    failedClients: failedClients.map((r) => r.id),
+    message: buildInstallSummaryMessage({ coreDir, results, manualSnippets, failedClients })
   };
 }

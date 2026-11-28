@@ -69,7 +69,7 @@ AI Hunter responsibilities:
 
 ### Step 4: Independent Cross-Check by AI Verifier (Mandatory for Critical & High)
 For **every `critical` or `high` AI candidate**:
-1. Launch a **clean separate subagent (`invoke_subagent`)** without passing AI Hunter's conclusion as truth. (If the host lacks subagents, instruct the user to verify in a clean separate session.)
+1. Launch a **clean separate subagent** using your AI host's subagent feature (such as `invoke_subagent` in Antigravity, or Task/Agent subagents in Claude Code, OpenCode, Codex, Cursor, Qoder, Hermes, or similar hosts; if the host lacks subagents, instruct the user to verify in a clean separate session) without passing AI Hunter's conclusion as truth.
 2. Include [verifier-false-positives.md](./references/verifier-false-positives.md) in the AI Verifier prompt.
 3. AI Verifier inspects the referenced code directly to **try to disprove** the candidate:
    - Disproved by real protections in code -> status `rejected`.

@@ -27,9 +27,16 @@ Requirement: **Node.js 20+**.
   ```bash
   node src/cli.js setup
   ```
-- Install AiSG as an Antigravity plugin in one step (asks approval first):
+- Install AiSG into Antigravity or any supported AI coding client in one step (shows files first and asks approval):
   ```bash
+  # Default: Antigravity plugin
   node src/cli.js install-plugin
+
+  # Auto-detect installed AI clients (Claude Code, Codex, Cursor, OpenCode, Qoder, Blackbox, ZCode, Hermes, Windsurf, VS Code, Zed, etc.)
+  node src/cli.js install-plugin --client detected
+
+  # List all 23 supported AI clients and check which ones exist on your machine
+  node src/cli.js install-plugin --list-clients
   ```
 - Run a security audit on a project folder:
   ```bash

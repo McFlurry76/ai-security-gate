@@ -35,14 +35,21 @@ If `Opengrep`, `Gitleaks`, or `Trivy` is missing, run the guided setup (it alway
 node src/cli.js setup
 ```
 
-### Step B: Install as an Antigravity Plugin (Optional, 1 Step)
-If you use Antigravity and want AI + MCP button support:
+### Step B: Install into Antigravity or Your AI Editor (Optional, 1 Step)
+If you want AI + MCP support in **Antigravity**:
 
 ```bash
 node src/cli.js install-plugin
 ```
 
-AiSG shows the destination directory and waits for your confirmation before copying files.
+Or auto-detect and install into other AI coding tools installed on your machine (including Claude Code, Gemini CLI, Codex, Cursor, OpenCode, Qoder, Blackbox AI, ZCode, Hermes, DeepSeek Harness, DeepCode CLI, Windsurf, VS Code, Factory Droid, Kilo Code, Goose, Zed, Kimi Code, Cline, Roo Code, Trae, and Amp):
+
+```bash
+node src/cli.js install-plugin --client detected
+node src/cli.js install-plugin --list-clients
+```
+
+AiSG shows the exact folders and settings files it plans to touch, creates `.bak` backups of existing configs without deleting your other tools, and waits for your approval before copying anything.
 
 ---
 

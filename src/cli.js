@@ -12,7 +12,7 @@ import { formatHistoryMarkdown, readProjectHistory, writeAuditReports } from "./
 import { DEFAULT_RULES_DIR } from "./scanners/opengrep.js";
 import { runStaticSecuritySuite } from "./scanners/suite.js";
 import { runZapScanner } from "./scanners/zap.js";
-import { initGithubActionsWorkflow, installPluginToAntigravity } from "./setup/install-plugin.js";
+import { initGithubActionsWorkflow, installPlugins, listSupportedClients } from "./setup/install-plugin.js";
 import { checkTools, runOptionalSetup, runSetup } from "./setup/tools.js";
 import { findLatestReportFile } from "./utils/fs-safe.js";
 
@@ -52,7 +52,7 @@ function printHelp() {
 Usage:
   aisg check-tools [--sast-engine opengrep|semgrep] [--json]
   aisg setup [--yes] [--dry-run] [--include-optional] [--tools osv-scanner,zap] [--sast-engine opengrep|semgrep]
-  aisg install-plugin [--target <plugin-folder>] [--yes] [--dry-run] [--json]
+  aisg install-plugin [--client <names|detected|all>] [--scope global|project] [--target-dir <project-folder>] [--profile <name>] [--list-clients] [--target <plugin-folder>] [--yes] [--dry-run] [--json]
   aisg init-ci <project-folder> [--force] [--yes] [--dry-run] [--json]
   aisg scan <project-folder> [--ai-findings <file.json>] [--out <folder>] [--rules <folder>] [--sast-engine opengrep|semgrep] [--skip-osv] [--github-summary] [--date YYYY-MM-DD] [--json]
   aisg scan-live <local-or-staging-url> [--target <project-folder>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--out <folder>] [--date YYYY-MM-DD] [--json]
@@ -564,9 +564,32 @@ async function handleHistory(positionals, flags) {
   process.exitCode = 0;
 }
 
-async function handleInstallPlugin(flags) {
-  const res = await installPluginToAntigravity({
+async function handleInstallPlugin(positionals, flags) {
+  if (flags["list-clients"]) {
+    const projectDir = typeof flags["target-dir"] === "string"
+      ? flags["target-dir"]
+      : (positionals[0] || process.cwd());
+    const clients = listSupportedClients({ projectDir });
+    if (flags.json) {
+      console.log(JSON.stringify({ ok: true, clients }, null, 2));
+    } else {
+      console.log("Supported AI clients for AiSG install-plugin:");
+      for (const client of clients) {
+        const status = client.detected ? "detected" : "not detected";
+        const projectSupport = client.supportsProjectScope ? "global+project" : "global-only";
+        console.log(`- ${client.id.padEnd(18)} ${client.name.padEnd(24)} [${client.tier}, ${projectSupport}] (${status})`);
+      }
+    }
+    process.exitCode = 0;
+    return;
+  }
+
+  const res = await installPlugins({
+    client: typeof flags.client === "string" ? flags.client : undefined,
+    scope: typeof flags.scope === "string" ? flags.scope : undefined,
+    projectDir: typeof flags["target-dir"] === "string" ? flags["target-dir"] : positionals[0],
     targetDir: typeof flags.target === "string" ? flags.target : undefined,
+    profile: typeof flags.profile === "string" ? flags.profile : undefined,
     yes: Boolean(flags.yes),
     dryRun: Boolean(flags["dry-run"])
   });
@@ -598,7 +621,7 @@ export async function main(argv = process.argv.slice(2)) {
   const { command, positionals, flags } = parseArgs(argv);
   if (command === "check-tools") return handleCheckTools(flags);
   if (command === "setup") return handleSetup(flags);
-  if (command === "install-plugin") return handleInstallPlugin(flags);
+  if (command === "install-plugin") return handleInstallPlugin(positionals, flags);
   if (command === "init-ci") return handleInitCi(positionals, flags);
   if (command === "scan") return handleScan(positionals, flags);
   if (command === "scan-live") return handleScanLive(positionals, flags);
