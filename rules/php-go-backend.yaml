@@ -1,0 +1,183 @@
+rules:
+  - id: aisg-php-sql-concat-injection
+    languages: [php]
+    severity: ERROR
+    message: PHP database query concatenates user request variables directly into SQL text, risking SQL injection.
+    metadata:
+      category: database
+      cwe: CWE-89
+      owasp: OWASP-A03
+      impact: Attackers can read, alter, or wipe database records through crafted request parameters.
+      remediation: Use prepared statements with bound parameters ($pdo->prepare and execute) instead of concatenating request inputs.
+    pattern-either:
+      - pattern: mysqli_query($CONN, "..." . $_GET[...] . "...")
+      - pattern: mysqli_query($CONN, "..." . $_POST[...] . "...")
+      - pattern: $PDO->query("..." . $_GET[...] . "...")
+      - pattern: $PDO->query("..." . $_POST[...] . "...")
+      - pattern: $PDO->query("..." . $_GET[...])
+      - pattern: $PDO->query("..." . $_POST[...])
+      - pattern: DB::select("..." . $REQ->input(...) . "...")
+
+  - id: aisg-php-command-injection
+    languages: [php]
+    severity: ERROR
+    message: PHP code passes superglobal request input directly into operating system command execution.
+    metadata:
+      category: backend_api
+      cwe: CWE-78
+      owasp: OWASP-A03
+      impact: Attackers can run arbitrary commands directly on the server.
+      remediation: Avoid shell execution with user inputs; if unavoidable, enforce strict allowlists and escapeshellarg.
+    pattern-either:
+      - pattern: exec($_GET[...], ...)
+      - pattern: exec($_POST[...], ...)
+      - pattern: exec("..." . $_GET[...], ...)
+      - pattern: exec("..." . $_POST[...], ...)
+      - pattern: shell_exec($_GET[...])
+      - pattern: shell_exec($_POST[...])
+      - pattern: shell_exec("..." . $_GET[...])
+      - pattern: shell_exec("..." . $_POST[...])
+      - pattern: system($_GET[...], ...)
+      - pattern: system($_POST[...], ...)
+      - pattern: passthru($_GET[...], ...)
+
+  - id: aisg-php-path-traversal
+    languages: [php]
+    severity: ERROR
+    message: PHP file inclusion or file reading uses an unchecked path from user request parameters.
+    metadata:
+      category: backend_api
+      cwe: CWE-22
+      owasp: OWASP-A01
+      impact: Attackers can read sensitive server files or include unauthorized files.
+      remediation: Map allowed file keys through a strict server-side allowlist or sanitize with basename and realpath confinement.
+    pattern-either:
+      - pattern: include($_GET[...])
+      - pattern: require($_GET[...])
+      - pattern: include_once($_GET[...])
+      - pattern: require_once($_GET[...])
+      - pattern: file_get_contents($_GET[...], ...)
+      - pattern: file_get_contents($_POST[...], ...)
+      - pattern: readfile($_GET[...], ...)
+
+  - id: aisg-php-client-trusted-payment
+    languages: [php]
+    severity: ERROR
+    message: Payment price, total, or discount is taken directly from client POST or request parameters.
+    metadata:
+      category: ecommerce
+      cwe: CWE-602
+      owasp: OWASP-A04
+      impact: Buyers can alter payment totals or discounts submitted from the browser.
+      remediation: Calculate prices, discounts, and order totals strictly on the server using authoritative database records.
+    pattern-either:
+      - pattern: $_POST["price"]
+      - pattern: $_POST["total"]
+      - pattern: $_POST["amount"]
+      - pattern: $_POST["discount"]
+      - pattern: $REQ->input("price")
+      - pattern: $REQ->input("total")
+      - pattern: $REQ->input("amount")
+      - pattern: $REQ->input("discount")
+
+  - id: aisg-php-unverified-webhook
+    languages: [php]
+    severity: ERROR
+    message: PHP payment webhook reads status from request input without verifying a cryptographic signature via hash_hmac or hash_equals.
+    metadata:
+      category: ecommerce
+      cwe: CWE-345
+      owasp: OWASP-A08
+      impact: Anyone who discovers the webhook URL can forge paid order confirmations.
+      remediation: Verify the payment gateway signature using hash_hmac and hash_equals before updating order status.
+    patterns:
+      - pattern-either:
+          - pattern: $_POST["transaction_status"]
+          - pattern: $_POST["payment_status"]
+          - pattern: $_POST["paid"]
+      - pattern-not-inside: |
+          if (hash_equals(...)) { ... }
+      - pattern-not-inside: |
+          function $FN(...) {
+            ...
+            hash_equals(...);
+            ...
+          }
+      - pattern-not-inside: |
+          function $FN(...) {
+            ...
+            hash_hmac(...);
+            ...
+          }
+
+  - id: aisg-go-sql-concat-injection
+    languages: [go]
+    severity: ERROR
+    message: Go database query builds SQL text using fmt.Sprintf or string concatenation, exposing a SQL injection flaw.
+    metadata:
+      category: database
+      cwe: CWE-89
+      owasp: OWASP-A03
+      impact: Attackers can read or alter records inside the database.
+      remediation: Use parameterized query placeholders ($1 or ?) with Query/Exec arguments instead of fmt.Sprintf or + concatenation.
+    pattern-either:
+      - pattern: $DB.Query(fmt.Sprintf("...", ...), ...)
+      - pattern: $DB.Exec(fmt.Sprintf("...", ...), ...)
+      - pattern: $DB.QueryRow(fmt.Sprintf("...", ...), ...)
+      - pattern: $DB.Raw(fmt.Sprintf("...", ...), ...)
+      - pattern: $DB.Query("..." + $INPUT + "...", ...)
+      - pattern: $DB.Exec("..." + $INPUT + "...", ...)
+
+  - id: aisg-go-command-injection
+    languages: [go]
+    severity: ERROR
+    message: Go invokes a system shell with dynamic command strings, creating a command injection risk.
+    metadata:
+      category: backend_api
+      cwe: CWE-78
+      owasp: OWASP-A03
+      impact: Attackers can execute arbitrary shell commands on the server.
+      remediation: Execute programs directly with exec.Command(program, arg1, arg2) without passing dynamic strings through a shell.
+    pattern-either:
+      - patterns:
+          - pattern: exec.Command("sh", "-c", $CMD)
+          - pattern-not: exec.Command("sh", "-c", "...")
+      - patterns:
+          - pattern: exec.Command("bash", "-c", $CMD)
+          - pattern-not: exec.Command("bash", "-c", "...")
+      - patterns:
+          - pattern: exec.Command("cmd", "/C", $CMD)
+          - pattern-not: exec.Command("cmd", "/C", "...")
+
+  - id: aisg-go-path-traversal
+    languages: [go]
+    severity: ERROR
+    message: Go handler reads or serves a file using an unchecked query or route parameter.
+    metadata:
+      category: backend_api
+      cwe: CWE-22
+      owasp: OWASP-A01
+      impact: Attackers can traverse parent directories and read private server files.
+      remediation: Clean the filename with filepath.Base and verify filepath.Rel stays strictly inside the allowed root directory.
+    pattern-either:
+      - pattern: os.ReadFile($R.URL.Query().Get(...))
+      - pattern: os.Open($R.URL.Query().Get(...))
+      - pattern: http.ServeFile($W, $R, $R.URL.Query().Get(...))
+      - pattern: os.ReadFile($C.Query(...))
+      - pattern: os.ReadFile($C.Param(...))
+
+  - id: aisg-go-ssrf-request
+    languages: [go]
+    severity: ERROR
+    message: Go server sends an HTTP request to a URL taken directly from user query input without allowlist validation.
+    metadata:
+      category: web
+      cwe: CWE-918
+      owasp: OWASP-A10
+      impact: Attackers can force the server to contact internal services or cloud metadata endpoints.
+      remediation: Restrict target hosts to an explicit domain allowlist and block loopback or private network IP ranges.
+    pattern-either:
+      - pattern: http.Get($R.URL.Query().Get(...))
+      - pattern: http.Get($C.Query(...))
+      - pattern: http.Post($R.URL.Query().Get(...), ...)
+      - pattern: http.NewRequest(..., $R.URL.Query().Get(...), ...)

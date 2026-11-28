@@ -8,6 +8,7 @@ import { normalizeAllFindings } from "../normalizer/normalize.js";
 import { sanitizeOutputText } from "../normalizer/redact.js";
 import { buildFixPlan, writeFixPlanArtifacts } from "../remediation/preview.js";
 import { verifyFixesAndRetest } from "../remediation/retest.js";
+import { normalizeReportLang } from "../reporter/i18n.js";
 import { formatHistoryMarkdown, readProjectHistory, writeAuditReports } from "../reporter/report.js";
 import { DEFAULT_RULES_DIR } from "../scanners/opengrep.js";
 import { runStaticSecuritySuite } from "../scanners/suite.js";
@@ -48,7 +49,8 @@ export const MCP_TOOLS = [
         aiFindingsPath: { type: "string", description: "Optional path to a JSON file containing AI analysis findings" },
         outDir: { type: "string", description: "Optional output directory for reports (defaults to central ~/.aisg/reports)" },
         sastEngine: { type: "string", enum: ["opengrep", "semgrep"] },
-        skipOsv: { type: "boolean", description: "Skip OSV-Scanner even when installed" }
+        skipOsv: { type: "boolean", description: "Skip OSV-Scanner even when installed" },
+        lang: { type: "string", enum: ["en", "id"], description: "Human report language (default: en)" }
       },
       required: ["targetDir"]
     }
@@ -66,7 +68,8 @@ export const MCP_TOOLS = [
         authHeader: { type: "string", description: "Optional test account authorization header for full mode" },
         confirmStaging: { type: "boolean", description: "Explicit owner confirmation when testing a registered staging host" },
         zapApiUrl: { type: "string", description: "Optional local ZAP daemon API URL" },
-        outDir: { type: "string", description: "Optional output directory for reports" }
+        outDir: { type: "string", description: "Optional output directory for reports" },
+        lang: { type: "string", enum: ["en", "id"], description: "Human report language (default: en)" }
       },
       required: ["targetUrl"]
     }
@@ -130,7 +133,8 @@ export const MCP_TOOLS = [
         endpointChecks: { type: "array", description: "Optional list of HTTP endpoint checks to verify logic flaw fixes" },
         changedFiles: { type: "array", description: "List of relative file paths to check syntax integrity" },
         allowProjectTestScript: { type: "boolean", description: "Run the target project's own test script only with explicit user approval" },
-        outDir: { type: "string" }
+        outDir: { type: "string" },
+        lang: { type: "string", enum: ["en", "id"], description: "Human report language (default: en)" }
       },
       required: ["targetDir"]
     }
@@ -142,7 +146,8 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        targetDir: { type: "string", description: "Path to the target project directory" }
+        targetDir: { type: "string", description: "Path to the target project directory" },
+        lang: { type: "string", enum: ["en", "id"], description: "History summary language (default: en)" }
       },
       required: ["targetDir"]
     }
@@ -217,17 +222,20 @@ export async function callMcpTool(name, args = {}) {
         profile,
         toolsStatus,
         gateResult,
-        outDir: args.outDir ? path.resolve(args.outDir) : null
+        outDir: args.outDir ? path.resolve(args.outDir) : null,
+        lang: normalizeReportLang(args.lang)
       });
 
       return {
         gate_status: gateResult.gate_status,
         block_reasons: gateResult.block_reasons,
+        progress_from_previous: written.structuredPayload.progress_from_previous,
         counts: gateResult.counts,
         tools_status: toolsStatus,
         ...(Object.keys(toolsErrors).length > 0 ? { tools_errors: toolsErrors } : {}),
         findings_json: written.findingsJsonPath,
-        report_md: written.reportMdPath
+        report_md: written.reportMdPath,
+        report_html: written.reportHtmlPath
       };
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
@@ -298,7 +306,8 @@ export async function callMcpTool(name, args = {}) {
         profile,
         toolsStatus,
         gateResult,
-        outDir: args.outDir ? path.resolve(args.outDir) : null
+        outDir: args.outDir ? path.resolve(args.outDir) : null,
+        lang: normalizeReportLang(args.lang)
       });
 
       return {
@@ -306,10 +315,12 @@ export async function callMcpTool(name, args = {}) {
         mode,
         target_url: args.targetUrl,
         block_reasons: gateResult.block_reasons,
+        progress_from_previous: written.structuredPayload.progress_from_previous,
         counts: gateResult.counts,
         tools_status: toolsStatus,
         findings_json: written.findingsJsonPath,
-        report_md: written.reportMdPath
+        report_md: written.reportMdPath,
+        report_html: written.reportHtmlPath
       };
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
@@ -435,7 +446,8 @@ export async function callMcpTool(name, args = {}) {
       endpointChecks: Array.isArray(args.endpointChecks) ? args.endpointChecks : [],
       changedFiles: Array.isArray(args.changedFiles) ? args.changedFiles : [],
       allowProjectTestScript: Boolean(args.allowProjectTestScript),
-      outDir: args.outDir ? path.resolve(args.outDir) : null
+      outDir: args.outDir ? path.resolve(args.outDir) : null,
+      lang: normalizeReportLang(args.lang)
     });
   }
 
@@ -445,7 +457,7 @@ export async function callMcpTool(name, args = {}) {
     const hist = readProjectHistory(targetDir);
     return {
       ...hist,
-      summary_markdown: formatHistoryMarkdown(targetDir, hist.entries)
+      summary_markdown: formatHistoryMarkdown(targetDir, hist.entries, normalizeReportLang(args.lang))
     };
   }
 

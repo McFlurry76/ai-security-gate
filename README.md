@@ -6,9 +6,9 @@
   <a href="https://github.com/McFlurry76/ai-security-gate/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-14181D?style=flat-square" alt="Release v1.0.0" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D20-16A34A?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 20+" /></a>
   <a href="package.json"><img src="https://img.shields.io/badge/dependencies-0-14181D?style=flat-square" alt="Zero Dependencies" /></a>
-  <a href="rules/"><img src="https://img.shields.io/badge/static%20rules-22%20MIT-D92D20?style=flat-square" alt="22 Custom MIT Rules" /></a>
+  <a href="rules/"><img src="https://img.shields.io/badge/static%20rules-45%20MIT-D92D20?style=flat-square" alt="45 Custom MIT Rules" /></a>
   <a href="src/setup/clients.js"><img src="https://img.shields.io/badge/AI%20clients-23%20supported-14181D?style=flat-square" alt="23 AI Clients Supported" /></a>
-  <a href="test/"><img src="https://img.shields.io/badge/tests-35%2F35%20passing-16A34A?style=flat-square" alt="35 of 35 Tests Passing" /></a>
+  <a href="test/"><img src="https://img.shields.io/badge/tests-47%2F47%20passing-16A34A?style=flat-square" alt="47 of 47 Tests Passing" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-475569?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -45,7 +45,7 @@ flowchart LR
   Fix --> Merge
 ```
 
-AiSG stores every report (`REPORT.md`, `findings.json`, and `history.json`) outside your project tree under `~/.aisg/reports/<project-name>/` so audit artifacts never leak into Git.
+AiSG stores every report (`REPORT.md`, `REPORT.html`, `findings.json`, and `history.json`) outside your project tree under `~/.aisg/reports/<project-name>/` so audit artifacts never leak into Git.
 
 ---
 
@@ -65,7 +65,7 @@ Requirement: **Node.js 20+** (uses built-in Node.js APIs only, with zero runtime
 
 | Layer | Tools | Purpose | Default Status |
 | :--- | :--- | :--- | :--- |
-| **Static Code Rules** | **Opengrep** (or Semgrep fallback) | Runs 22 MIT-licensed rules covering SQLi, payment tampering, auth flaws, unsafe file ops, and race conditions | Required |
+| **Static Code Rules** | **Opengrep** (or Semgrep fallback) | Runs 45 MIT-licensed rules across JavaScript/TypeScript, Python, PHP, Go, and AI features (SQLi, payment tampering, SSRF, deserialization, auth, and prompt-output sinks) | Required |
 | **Secret Detection** | **Gitleaks** | Finds API keys, database strings, private keys, and tokens across source files and Git history | Required |
 | **Packages & Containers** | **Trivy** | Scans `package-lock.json`, dependencies, Dockerfiles, and infrastructure configs for known CVEs | Required |
 | **Second-Layer CVEs** | **OSV-Scanner** | Cross-checks open-source packages against Google OSV with a 25s timeout and clean offline fallback | Optional |
@@ -105,14 +105,16 @@ node src/cli.js install-plugin --client claude,codex,opencode --scope project --
    ```bash
    node src/cli.js check-tools
    ```
-2. Install missing scanners (shows URLs and SHA-256 verification plan, asks approval first):
+2. Install missing scanners (downloads pinned official binaries for Windows, macOS, or Linux, shows URLs and SHA-256 verification plan, and asks approval first):
    ```bash
    node src/cli.js setup
    ```
-3. Run a static audit on any project folder:
+3. Run a static audit on any project folder (add `--lang id` for Indonesian plain-language reports):
    ```bash
    node src/cli.js scan "/path/to/your-project"
+   node src/cli.js scan "/path/to/your-project" --lang id
    ```
+   Open the generated `REPORT.html` in any browser for an offline visual dashboard with severity filters and progress compared to the previous audit.
 4. Optionally run a guarded live scan against a local dev server (`localhost` / `127.0.0.1` only, or approved `.aisg-live.json` staging with `--confirm-staging`):
    ```bash
    node src/cli.js scan-live "http://127.0.0.1:3000" --target "/path/to/your-project" --mode quick
@@ -121,13 +123,15 @@ node src/cli.js install-plugin --client claude,codex,opencode --scope project --
    ```bash
    node src/cli.js fix-plan "/path/to/your-project" --fix-mode balanced
    ```
-6. Re-scan and run anti-regression syntax checks after fixes are applied:
+6. Re-scan and run anti-regression syntax checks across JS, JSON, TypeScript, Python AST (plus PHP/Go when local runtimes exist) after fixes are applied:
    ```bash
    node src/cli.js verify-fix "/path/to/your-project"
    ```
-7. Inspect audit history or re-evaluate the gate directly:
+7. Record a validated temporary exception (max 30 days), inspect audit history, regenerate a report in English or Indonesian, or re-evaluate the gate directly:
    ```bash
-   node src/cli.js history "/path/to/your-project"
+   node src/cli.js waive "/path/to/your-project" --finding 1 --reason "Waiting for weekend maintenance window" --approved-by "Lead Eng" --days 7
+   node src/cli.js history "/path/to/your-project" --lang id
+   node src/cli.js report "/path/to/your-project" --lang id
    node src/cli.js gate "/path/to/your-project" --findings "/path/to/findings.json"
    ```
 
@@ -166,6 +170,7 @@ The generated workflow from [templates/github-actions/aisg-gate.yml](templates/g
 
 ## Storage, Exceptions & License
 
-- **Temporary Exceptions (Max 30 Days):** Copy [templates/exceptions/.aisg-exceptions.example.json](templates/exceptions/.aisg-exceptions.example.json) to `.aisg-exceptions.json` in a repository root to waive an urgent non-critical issue with an owner, reason, and expiration date up to 30 days ahead. Waivers over 30 days or past expiration fail validation and re-block the gate.
-- **Non-Python `env/` Protection:** Non-Python `env/` folders are scanned by default while real Python virtual environments continue to be skipped, and skipped build outputs are reported transparently.
+- **Temporary Exceptions (Max 30 Days):** Run `node src/cli.js waive "/path/to/your-project"` (or copy [templates/exceptions/.aisg-exceptions.example.json](templates/exceptions/.aisg-exceptions.example.json)) to write `.aisg-exceptions.json` with an owner, reason, and expiration window between 1 and 30 days. Interactive mode previews changes and requires confirmation; waivers over 30 days or past expiration fail validation and re-block the gate.
+- **Non-Python `env/` Protection:** Both root and nested non-Python `env/` folders are scanned by default while real Python virtual environments continue to be skipped per relative path, and skipped build outputs are reported transparently.
+- **Protected CI Guard Files:** `.aisg-exceptions.json`, `.aisg-live.json`, `.github/workflows/*.yml`, `CODEOWNERS`, `rules/`, and real `.env` files are strictly blocked from automatic AI edits in every remediation mode.
 - **License:** Open source under the MIT License ([LICENSE](LICENSE)).

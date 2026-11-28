@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 import { readTextSafe } from "../utils/fs-safe.js";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -106,4 +107,180 @@ export function loadExceptions(targetDir, options = {}) {
   }
 
   return { exists: true, active, expired, invalid };
+}
+
+function addUtcDaysIso(baseIsoDate, days) {
+  const baseMs = Date.parse(`${baseIsoDate}T00:00:00Z`);
+  const target = new Date(baseMs + days * 24 * 60 * 60 * 1000);
+  return target.toISOString().slice(0, 10);
+}
+
+/**
+ * Validates waiver inputs and enforces the Guardrail 5 maximum 30-day deferral window.
+ */
+export function buildValidatedExceptionEntry({
+  findingId = null,
+  fingerprint = null,
+  reason,
+  approvedBy,
+  days,
+  today = null
+}) {
+  const baseDate = today && isValidCalendarDate(today) ? today : getTodayIsoDate();
+  const cleanId = findingId ? String(findingId).trim() : null;
+  const cleanFp = fingerprint ? String(fingerprint).trim() : null;
+  const cleanReason = String(reason || "").trim();
+  const cleanApprover = String(approvedBy || "").trim();
+  const parsedDays = Number(days);
+
+  if (!cleanId && !cleanFp) {
+    return { ok: false, error: "You must choose a finding_id or fingerprint to waive." };
+  }
+  if (!cleanReason) {
+    return { ok: false, error: "Deferral reason is required and cannot be empty." };
+  }
+  if (!cleanApprover) {
+    return { ok: false, error: "Approver name (approved_by) is required." };
+  }
+  if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > MAX_EXCEPTION_DAYS) {
+    return {
+      ok: false,
+      error: `Deferral duration must be a whole number between 1 and ${MAX_EXCEPTION_DAYS} days (Guardrail 5).`
+    };
+  }
+
+  const expiresAt = addUtcDaysIso(baseDate, parsedDays);
+  const entry = {
+    ...(cleanId ? { finding_id: cleanId } : {}),
+    ...(cleanFp ? { fingerprint: cleanFp } : {}),
+    reason: cleanReason,
+    approved_by: cleanApprover,
+    expires_at: expiresAt
+  };
+
+  return {
+    ok: true,
+    days: parsedDays,
+    entry
+  };
+}
+
+function promptWaiveApproval(questionText) {
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
+  });
+  return new Promise((resolve) => {
+    rl.question(questionText, (answer) => {
+      rl.close();
+      const norm = answer.trim().toLowerCase();
+      resolve(norm === "y" || norm === "ya" || norm === "yes");
+    });
+  });
+}
+
+/**
+ * Safely writes or updates an entry in .aisg-exceptions.json after validation and explicit approval.
+ */
+export async function saveExceptionEntry({
+  targetDir,
+  entry,
+  today = null,
+  yes = false,
+  dryRun = false,
+  confirmFn = null
+}) {
+  const absTarget = path.resolve(targetDir);
+  if (!fs.existsSync(absTarget) || !fs.statSync(absTarget).isDirectory()) {
+    throw new Error(`Target project directory not found: ${absTarget}`);
+  }
+
+  const baseDate = today && isValidCalendarDate(today) ? today : getTodayIsoDate();
+  const daysLeft = Math.ceil(
+    (Date.parse(`${entry.expires_at}T00:00:00Z`) - Date.parse(`${baseDate}T00:00:00Z`)) / (1000 * 60 * 60 * 24)
+  );
+  if (!isValidCalendarDate(entry.expires_at) || daysLeft < 0 || daysLeft > MAX_EXCEPTION_DAYS) {
+    return {
+      ok: false,
+      error: `Exception expiration date '${entry.expires_at}' must fall within 0-${MAX_EXCEPTION_DAYS} days from ${baseDate}.`
+    };
+  }
+
+  const filePath = path.join(absTarget, ".aisg-exceptions.json");
+  let doc = { schema_version: "1.0", exceptions: [] };
+  if (fs.existsSync(filePath)) {
+    const raw = readTextSafe(filePath);
+    if (!raw) {
+      return { ok: false, error: "Could not read existing .aisg-exceptions.json safely." };
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.exceptions)) {
+        return {
+          ok: false,
+          error: "Existing .aisg-exceptions.json must contain an 'exceptions' array; refusing to overwrite."
+        };
+      }
+      doc = { ...parsed, exceptions: [...parsed.exceptions] };
+    } catch (err) {
+      return {
+        ok: false,
+        error: `Existing .aisg-exceptions.json has invalid JSON (${err.message}); refusing to overwrite.`
+      };
+    }
+  }
+
+  const idx = doc.exceptions.findIndex(
+    (item) =>
+      (entry.finding_id && item?.finding_id === entry.finding_id) ||
+      (entry.fingerprint && item?.fingerprint === entry.fingerprint)
+  );
+  if (idx >= 0) {
+    doc.exceptions[idx] = entry;
+  } else {
+    doc.exceptions.push(entry);
+  }
+
+  if (dryRun) {
+    return {
+      ok: false,
+      dryRun: true,
+      requiresApproval: true,
+      filePath,
+      entry,
+      preview: doc,
+      message: `Dry-run: would update ${filePath} with temporary waiver expiring ${entry.expires_at}.`
+    };
+  }
+
+  let approved = Boolean(yes);
+  if (!approved) {
+    if (typeof confirmFn === "function") {
+      approved = await confirmFn({ filePath, entry, preview: doc });
+    } else if (process.stdin.isTTY) {
+      approved = await promptWaiveApproval(
+        `Write temporary waiver (${entry.finding_id || entry.fingerprint}, expires ${entry.expires_at}) to "${filePath}"? [y/N]: `
+      );
+    }
+  }
+
+  if (!approved) {
+    return {
+      ok: false,
+      declined: true,
+      requiresApproval: true,
+      filePath,
+      entry,
+      message: "Exception file update canceled because explicit user approval was not given."
+    };
+  }
+
+  fs.writeFileSync(filePath, `${JSON.stringify(doc, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+  return {
+    ok: true,
+    filePath,
+    entry,
+    updatedExisting: idx >= 0,
+    message: `Saved temporary waiver to ${filePath} (expires ${entry.expires_at}).`
+  };
 }

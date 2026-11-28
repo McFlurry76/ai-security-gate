@@ -2,28 +2,52 @@ import fs from "node:fs";
 import path from "node:path";
 import { sanitizeOutputText } from "../normalizer/redact.js";
 import { createRunOutputDir, formatRunStamp, getReportsBaseDir, sanitizeProjectName } from "../utils/fs-safe.js";
+import { renderHtmlReport } from "./html-report.js";
+import { getReportTexts, normalizeReportLang } from "./i18n.js";
 
-const SEVERITY_LABEL = {
-  critical: "CRITICAL",
-  high: "HIGH",
-  medium: "MEDIUM",
-  low: "LOW",
-  informational: "INFO"
-};
+/**
+ * Computes plain-language progress comparing the current audit summary against the previous recorded run.
+ */
+export function computeProgressFromPrevious(priorHistory = [], currentSummary, lang = "en") {
+  const t = getReportTexts(lang);
+  if (!Array.isArray(priorHistory) || priorHistory.length === 0) {
+    return {
+      has_previous: false,
+      summary_text: t.progressFirst
+    };
+  }
 
-const TOOL_STATUS_LABEL = {
-  passed: "Passed",
-  timeout: "Timed out (incomplete)",
-  failed: "Failed to run",
-  missing: "Not installed",
-  not_installed: "Not installed (optional)",
-  skipped_offline: "Skipped (OSV database unreachable offline)",
-  blocked_by_guardrail: "Blocked by public URL guardrail"
-};
+  const prev = priorHistory[priorHistory.length - 1];
+  const critPrev = Number(prev.critical_open || 0);
+  const highPrev = Number(prev.high_open || 0);
+  const critCur = Number(currentSummary.critical_open || 0);
+  const highCur = Number(currentSummary.high_open || 0);
+  const fixedCur = Number(currentSummary.fixed_verified || 0);
 
-function renderMarkdownReport({ projectName, runId, dateDisplay, profile, gateResult }) {
+  return {
+    has_previous: true,
+    previous_run_id: prev.run_id,
+    previous_gate_status: prev.gate_status,
+    current_gate_status: currentSummary.gate_status,
+    critical_delta: critCur - critPrev,
+    high_delta: highCur - highPrev,
+    summary_text: t.progressCompared(
+      prev.run_id,
+      prev.gate_status,
+      currentSummary.gate_status,
+      critPrev,
+      critCur,
+      highPrev,
+      highCur,
+      fixedCur
+    )
+  };
+}
+
+function renderMarkdownReport({ projectName, runId, dateDisplay, profile, gateResult, progress, lang = "en" }) {
+  const t = getReportTexts(lang);
   const { gate_status, block_reasons, findings, counts, exceptions } = gateResult;
-  const gateText = gate_status === "PASSED" ? "PASSED" : "BLOCKED";
+  const gateText = gate_status === "PASSED" ? t.gatePassed : t.gateBlocked;
   const reasonText = block_reasons.length > 0 ? ` (${block_reasons.join(" ")})` : "";
 
   const confirmedOpen = findings.filter(
@@ -37,126 +61,127 @@ function renderMarkdownReport({ projectName, runId, dateDisplay, profile, gateRe
   );
 
   const lines = [];
-  lines.push(`# AiSG Security Report: ${projectName}`);
+  lines.push(t.reportTitle(projectName));
   lines.push("");
-  lines.push(`Audit Date: ${dateDisplay}`);
-  lines.push(`Run ID: ${runId}`);
-  lines.push(`Project Location: <target> (${projectName})`);
+  lines.push(`${t.auditDate}: ${dateDisplay}`);
+  lines.push(`${t.runId}: ${runId}`);
+  lines.push(`${t.projectLocation}: <target> (${projectName})`);
   if (profile?.targetUrl) {
-    lines.push(`Live Target URL: ${profile.targetUrl}`);
+    lines.push(`${t.liveTargetUrl}: ${profile.targetUrl}`);
   }
 
-  const langs = profile?.languages?.length ? profile.languages.join(", ") : "not specifically detected";
-  const fws = profile?.frameworks?.length ? `; frameworks: ${profile.frameworks.join(", ")}` : "";
-  const domains = profile?.domains?.length ? `; scope: ${profile.domains.join(", ")}` : "";
-  lines.push(`Detected Profile: ${langs}${fws}${domains}`);
+  const langs = profile?.languages?.length ? profile.languages.join(", ") : t.notSpecificallyDetected;
+  const fws = profile?.frameworks?.length ? `; ${t.frameworksLabel}: ${profile.frameworks.join(", ")}` : "";
+  const domains = profile?.domains?.length ? `; ${t.scopeLabel}: ${profile.domains.join(", ")}` : "";
+  lines.push(`${t.detectedProfile}: ${langs}${fws}${domains}`);
   if (profile?.notes?.length) {
     for (const note of profile.notes) {
-      lines.push(`Profile Note: ${note}`);
+      lines.push(`${t.profileNote}: ${note}`);
     }
   }
   lines.push("");
   lines.push("---");
   lines.push("");
-  lines.push("## Block 1: Status Summary");
+  lines.push(t.block1);
   lines.push("");
-  lines.push(`- **Gate Status:** **${gateText}**${reasonText}`);
-  lines.push("- **Security Scanner Readiness:**");
+  lines.push(`- **${t.gateStatusLabel}:** **${gateText}**${reasonText}`);
+  lines.push(`- **${t.progressLabel}:** ${progress?.summary_text || t.progressFirst}`);
+  lines.push(`- **${t.scannerReadiness}:**`);
   for (const [tool, status] of Object.entries(gateResult.tools_status || {})) {
     const errNote = gateResult.tools_errors?.[tool] ? ` (${gateResult.tools_errors[tool]})` : "";
-    lines.push(`  - ${tool}: ${TOOL_STATUS_LABEL[status] || status}${errNote}`);
+    lines.push(`  - ${tool}: ${t.toolStatus[status] || status}${errNote}`);
   }
   lines.push("");
-  lines.push("| Severity | Confirmed (Must Fix) | Needs Review (Unconfirmed) | Waived Temporarily (Exceptions) |");
+  lines.push(t.sevHeader);
   lines.push("| :--- | :---: | :---: | :---: |");
   for (const sev of ["critical", "high", "medium", "low", "informational"]) {
     lines.push(
-      `| ${SEVERITY_LABEL[sev]} | ${counts.confirmed[sev] || 0} | ${counts.needs_validation[sev] || 0} | ${counts.waived[sev] || 0} |`
+      `| ${t.sevLabels[sev]} | ${counts.confirmed[sev] || 0} | ${counts.needs_validation[sev] || 0} | ${counts.waived[sev] || 0} |`
     );
   }
   lines.push("");
   lines.push("---");
   lines.push("");
-  lines.push("## Block 2: Must Fix (Confirmed Findings)");
+  lines.push(t.block2);
   lines.push("");
 
   if (confirmedOpen.length === 0) {
-    lines.push("No open confirmed findings remain at this time.");
+    lines.push(t.noConfirmed);
     lines.push("");
   } else {
     confirmedOpen.forEach((f, idx) => {
-      lines.push(`### ${idx + 1}. [${SEVERITY_LABEL[f.severity]} | CONFIRMED] ${f.title} (\`${f.finding_id}\`)`);
-      lines.push(`- **Scanner:** ${f.source_tools.join(", ")}`);
-      lines.push(`- **Location:** \`${f.location.file}\` lines ${f.location.start_line} to ${f.location.end_line}`);
-      lines.push(`- **What happened:** ${f.summary}`);
-      lines.push(`- **Real impact:** ${f.impact}`);
-      lines.push(`- **Evidence (Redacted):** ${f.redacted_evidence}`);
-      lines.push(`- **How to fix:** ${f.remediation}`);
-      lines.push(`- **Re-test status:** ${f.retest_status === "fixed_verified" ? `Verified fixed (${f.retest_evidence || "verified"})` : "Waiting for fix."}`);
+      lines.push(`### ${idx + 1}. [${t.sevLabels[f.severity]} | ${t.confirmedTag}] ${f.title} (\`${f.finding_id}\`)`);
+      lines.push(`- **${t.scanner}:** ${f.source_tools.join(", ")}`);
+      lines.push(`- **${t.location}:** \`${f.location.file}\` ${t.lines} ${f.location.start_line} ${t.to} ${f.location.end_line}`);
+      lines.push(`- **${t.whatHappened}:** ${f.summary}`);
+      lines.push(`- **${t.realImpact}:** ${f.impact}`);
+      lines.push(`- **${t.evidenceRedacted}:** ${f.redacted_evidence}`);
+      lines.push(`- **${t.howToFix}:** ${f.remediation}`);
+      lines.push(`- **${t.retestStatus}:** ${f.retest_status === "fixed_verified" ? t.verifiedFixed(f.retest_evidence) : t.waitingForFix}`);
       if (f.reference_ids?.length) {
-        lines.push(`- **References:** ${f.reference_ids.join(", ")}`);
+        lines.push(`- **${t.references}:** ${f.reference_ids.join(", ")}`);
       }
       lines.push("");
     });
   }
 
   if (fixedVerified.length > 0) {
-    lines.push("### Verified Fixed Findings (Confirmed by Re-Test)");
+    lines.push(t.verifiedFixedHeading);
     lines.push("");
     fixedVerified.forEach((f, idx) => {
-      lines.push(`- ${idx + 1}. \`${f.finding_id}\` (${SEVERITY_LABEL[f.severity]}): ${f.title} | ${f.retest_evidence || "Verified clean on re-test."}`);
+      lines.push(`- ${idx + 1}. \`${f.finding_id}\` (${t.sevLabels[f.severity]}): ${f.title} | ${f.retest_evidence || t.verifiedCleanDefault}`);
     });
     lines.push("");
   }
 
   lines.push("---");
   lines.push("");
-  lines.push("## Block 3: Needs Review (Unconfirmed)");
+  lines.push(t.block3);
   lines.push("");
   if (needsValidation.length === 0) {
-    lines.push("No additional unconfirmed findings require manual review.");
+    lines.push(t.noNeedsReview);
     lines.push("");
   } else {
-    lines.push("The items below could not be confirmed with certainty yet and require follow-up review. Critical or High items in this list also keep the gate BLOCKED until verified or dismissed.");
+    lines.push(t.needsReviewIntro);
     lines.push("");
     needsValidation.forEach((f, idx) => {
-      lines.push(`### ${idx + 1}. [NEEDS REVIEW | ${SEVERITY_LABEL[f.severity]}] ${f.title} (\`${f.finding_id}\`)`);
-      lines.push(`- **Scanner:** ${f.source_tools.join(", ")}`);
-      lines.push(`- **Location:** \`${f.location.file}\` line ${f.location.start_line}`);
-      lines.push(`- **What needs confirmation:** ${f.summary}`);
-      lines.push(`- **Suggested check:** ${f.remediation}`);
+      lines.push(`### ${idx + 1}. [${t.needsReviewTag} | ${t.sevLabels[f.severity]}] ${f.title} (\`${f.finding_id}\`)`);
+      lines.push(`- **${t.scanner}:** ${f.source_tools.join(", ")}`);
+      lines.push(`- **${t.location}:** \`${f.location.file}\` ${t.line} ${f.location.start_line}`);
+      lines.push(`- **${t.whatNeedsConfirmation}:** ${f.summary}`);
+      lines.push(`- **${t.suggestedCheck}:** ${f.remediation}`);
       lines.push("");
     });
   }
 
   lines.push("---");
   lines.push("");
-  lines.push("## Block 4: Exceptions and Audit History");
+  lines.push(t.block4);
   lines.push("");
-  lines.push("### Active Exceptions");
+  lines.push(t.activeExceptions);
   if (exceptions.active_used.length === 0) {
-    lines.push("No active exceptions applied to this audit.");
+    lines.push(t.noActiveExceptions);
   } else {
-    lines.push("| Finding ID | Deferral Reason | Approved By | Expires On |");
+    lines.push(t.excHeader);
     lines.push("| :--- | :--- | :--- | :--- |");
     for (const exc of exceptions.active_used) {
       lines.push(
-        `| \`${exc.matched_finding_id}\` (${SEVERITY_LABEL[exc.severity]}) | ${exc.reason} | ${exc.approved_by} | ${exc.expires_at} (${exc.days_left} days left) |`
+        `| \`${exc.matched_finding_id}\` (${t.sevLabels[exc.severity]}) | ${exc.reason} | ${exc.approved_by} | ${exc.expires_at} (${exc.days_left} ${t.daysLeft}) |`
       );
     }
   }
 
   if (exceptions.expired.length > 0) {
     lines.push("");
-    lines.push("### Expired Exceptions (Automatically Revoked)");
+    lines.push(t.expiredExceptions);
     for (const exp of exceptions.expired) {
-      lines.push(`- \`${exp.finding_id || exp.fingerprint}\`: expired on ${exp.expires_at} (approved by ${exp.approved_by}).`);
+      lines.push(t.expiredLine(exp.finding_id || exp.fingerprint, exp.expires_at, exp.approved_by));
     }
   }
 
   if (exceptions.invalid.length > 0) {
     lines.push("");
-    lines.push("### Invalid Exception Entries (Ignored)");
+    lines.push(t.invalidExceptions);
     for (const inv of exceptions.invalid) {
       lines.push(`- ${inv.reason}`);
     }
@@ -166,45 +191,46 @@ function renderMarkdownReport({ projectName, runId, dateDisplay, profile, gateRe
     const rem = gateResult.remediation_summary;
     const anti = rem.anti_regression || {};
     lines.push("");
-    lines.push("### Remediation, Re-Test, and Anti-Regression Notes");
-    lines.push(`- **Re-verified at:** ${rem.checked_at}`);
-    lines.push(`- **Verified fixed count:** ${rem.verified_fixed_count}`);
-    lines.push(`- **Remaining open or unproven count:** ${rem.still_open_or_unproven_count}`);
-    lines.push(`- **Anti-regression check:** ${anti.ok ? "Clean (no new Critical/High findings or broken files)" : "BLOCKED (new issues or file errors found after edits)"}`);
+    lines.push(t.remediationNotesHeading);
+    lines.push(`- **${t.reverifiedAt}:** ${rem.checked_at}`);
+    lines.push(`- **${t.verifiedFixedCount}:** ${rem.verified_fixed_count}`);
+    lines.push(`- **${t.remainingCount}:** ${rem.still_open_or_unproven_count}`);
+    lines.push(`- **${t.antiRegressionCheck}:** ${anti.ok ? t.antiClean : t.antiBlocked}`);
     if (anti.syntax_check) {
-      lines.push(`- **Syntax integrity check:** ${anti.syntax_check.checked_count} files checked, ${anti.syntax_check.errors?.length || 0} errors.`);
+      lines.push(
+        `- **${t.syntaxCheckLabel}:** ${t.syntaxLine(
+          anti.syntax_check.checked_count,
+          anti.syntax_check.errors?.length || 0,
+          anti.syntax_check.skipped_count || 0
+        )}`
+      );
     }
     if (anti.functional_test?.note) {
-      lines.push(`- **Project test check:** ${anti.functional_test.note}`);
+      lines.push(`- **${t.projectTestLabel}:** ${anti.functional_test.note}`);
     }
     if (rem.decisions && typeof rem.decisions === "object") {
       const decEntries = Object.entries(rem.decisions);
       if (decEntries.length > 0) {
-        lines.push(`- **Recorded fix approvals/rejections:** ${decEntries.map(([id, v]) => `${id} (${typeof v === "string" ? v : v.status})`).join(", ")}`);
+        lines.push(`- **${t.recordedDecisionsLabel}:** ${decEntries.map(([id, v]) => `${id} (${typeof v === "string" ? v : v.status})`).join(", ")}`);
       }
     }
   }
 
   lines.push("");
-  lines.push("### Audit History");
+  lines.push(t.auditHistoryHeading);
   if (!gateResult.prior_history || gateResult.prior_history.length === 0) {
-    lines.push(`- First recorded audit for project \`${projectName}\`.`);
+    lines.push(t.firstAuditLine(projectName));
   } else {
     const recent = gateResult.prior_history.slice(-5).reverse();
     for (const h of recent) {
-      const st = h.gate_status === "PASSED" ? "PASSED" : "BLOCKED";
-      const src = h.source ? ` [${h.source}]` : "";
-      const fixedPart = Number.isInteger(h.fixed_verified) ? `, Verified fixed: ${h.fixed_verified}` : "";
-      lines.push(`- ${h.run_id}${src}: Status **${st}** (Open Critical: ${h.critical_open}, Open High: ${h.high_open}${fixedPart})`);
+      lines.push(t.historyLine(h));
     }
   }
 
   lines.push("");
   lines.push("---");
   lines.push("");
-  lines.push(
-    "Important Notice: This report combines results from automated security tools and AI analysis of the files available during the audit. A passing report lowers risk but does not prove an application is 100% immune to attack; for production apps handling money or sensitive user data, conduct an independent professional security review before launch."
-  );
+  lines.push(t.notice);
 
   return sanitizeOutputText(lines.join("\n"));
 }
@@ -240,8 +266,10 @@ export function writeAuditReports({
   toolsStatus,
   gateResult,
   outDir = null,
-  now = new Date()
+  now = new Date(),
+  lang = "en"
 }) {
+  const cleanLang = normalizeReportLang(lang);
   const runId = formatRunStamp(now);
   const dateDisplay = now.toISOString().slice(0, 10);
   const projectKey = targetDir || profile?.projectKey || profile?.projectName || "live-target";
@@ -265,15 +293,19 @@ export function writeAuditReports({
     waived: waivedCount
   };
 
-  const priorHistory = updateProjectHistory(projectKey, summaryEntry, outDir);
+  const writtenPrior = updateProjectHistory(projectKey, summaryEntry, outDir);
+  const priorHistory = Array.isArray(gateResult.prior_history) ? gateResult.prior_history : writtenPrior;
+  const progress = computeProgressFromPrevious(priorHistory, summaryEntry, cleanLang);
 
   const structuredPayload = {
     schema_version: "1.0",
     run_id: runId,
     generated_at: now.toISOString(),
+    report_lang: cleanLang,
     project_name: projectName,
     gate_status: gateResult.gate_status,
     block_reasons: gateResult.block_reasons,
+    progress_from_previous: progress,
     profile,
     tools_status: toolsStatus,
     ...(gateResult.tools_errors && Object.keys(gateResult.tools_errors).length > 0
@@ -291,19 +323,30 @@ export function writeAuditReports({
     runId,
     dateDisplay,
     profile,
-    gateResult: { ...gateResult, tools_status: toolsStatus, prior_history: priorHistory }
+    gateResult: { ...gateResult, tools_status: toolsStatus, prior_history: priorHistory },
+    progress,
+    lang: cleanLang
+  });
+  const htmlSafe = renderHtmlReport({
+    structuredPayload: JSON.parse(jsonSafe),
+    priorHistory,
+    progressText: progress.summary_text,
+    lang: cleanLang
   });
 
   const findingsJsonPath = path.join(outputDir, "findings.json");
   const reportMdPath = path.join(outputDir, "REPORT.md");
+  const reportHtmlPath = path.join(outputDir, "REPORT.html");
 
   fs.writeFileSync(findingsJsonPath, jsonSafe, { encoding: "utf8", mode: 0o600 });
   fs.writeFileSync(reportMdPath, mdSafe, { encoding: "utf8", mode: 0o600 });
+  fs.writeFileSync(reportHtmlPath, htmlSafe, { encoding: "utf8", mode: 0o600 });
 
   return {
     outputDir,
     findingsJsonPath,
     reportMdPath,
+    reportHtmlPath,
     structuredPayload: JSON.parse(jsonSafe)
   };
 }
@@ -326,19 +369,20 @@ export function readProjectHistory(targetDir) {
   }
 }
 
-export function formatHistoryMarkdown(targetDir, entries = []) {
+export function formatHistoryMarkdown(targetDir, entries = [], lang = "en") {
+  const t = getReportTexts(lang);
   const name = path.basename(path.resolve(targetDir));
   const lines = [];
-  lines.push(`# AiSG Security Audit History: ${name}`);
+  lines.push(t.historyTitle(name));
   lines.push("");
   if (!entries.length) {
-    lines.push("No recorded security audits exist for this project yet.");
+    lines.push(t.noHistory);
     return lines.join("\n");
   }
-  lines.push("| Timestamp / Run ID | Type | Gate Status | Critical | High | Verified Fixed | Waived |");
+  lines.push(t.historyTableHeader);
   lines.push("| :--- | :--- | :---: | :---: | :---: | :---: | :---: |");
   for (const entry of [...entries].reverse()) {
-    const st = entry.gate_status === "PASSED" ? "PASSED" : "BLOCKED";
+    const st = entry.gate_status === "PASSED" ? t.gatePassed : t.gateBlocked;
     lines.push(
       `| \`${entry.run_id}\` | ${entry.source || "scan"} | **${st}** | ${entry.critical_open || 0} | ${entry.high_open || 0} | ${entry.fixed_verified || 0} | ${entry.waived || 0} |`
     );

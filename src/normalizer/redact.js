@@ -1,6 +1,12 @@
 const SECRET_PATTERNS = [
   { kind: "Stripe/payment live key", re: /\bsk_(?:live|test)_[0-9A-Za-z_]{12,}\b/g },
   { kind: "Stripe restricted key", re: /\brk_(?:live|test)_[0-9A-Za-z_]{12,}\b/g },
+  { kind: "Google/Gemini API key", re: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+  { kind: "Google OAuth access token", re: /\bya29\.[0-9A-Za-z_-]{20,}\b/g },
+  { kind: "Midtrans payment key", re: /\b(?:SB-)?Mid-(?:server|client)-[0-9A-Za-z_-]{16,}\b/g },
+  { kind: "Xendit API key", re: /\bxnd_(?:development|production)_[0-9A-Za-z_-]{16,}\b/g },
+  { kind: "Supabase secret key", re: /\bsb_secret_[0-9A-Za-z_-]{16,}\b/g },
+  { kind: "Signed JWT session/service token", re: /\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{16,}\b/g },
   { kind: "AWS access key ID", re: /\bAKIA[0-9A-Z]{16}\b/g },
   { kind: "GitHub token", re: /\bgh[pousr]_[0-9A-Za-z]{20,}\b/g },
   { kind: "GitHub fine-grained PAT", re: /\bgithub_pat_[0-9A-Za-z_]{20,}\b/g },

@@ -18,15 +18,15 @@ This skill runs an automated cross-project security audit combining three mandat
 
 ## Built-in MCP Tools (When Connected)
 
-When the `aisg` MCP server is active, prefer calling these tools directly:
+When the `aisg` MCP server is active, prefer calling these tools directly (pass `lang: "id"` for plain Indonesian reports, or omit / `"en"` for English):
 - `aisg_check_tools`: inspect mandatory and optional scanner readiness without installing anything.
-- `aisg_scan`: scan source code, secrets, dependencies (`Trivy` + optional `OSV-Scanner`), and merge AI findings.
+- `aisg_scan`: scan source code, secrets, dependencies (`Trivy` + optional `OSV-Scanner`), merge AI findings, and return `progress_from_previous`, `report_md`, and `report_html`.
 - `aisg_scan_live`: run guarded OWASP ZAP live scan (`quick` passive or `full` with test auth header) on allowed local/staging targets only.
 - `aisg_check_gate`: evaluate `PASSED` or `BLOCKED` gate status against `.aisg-exceptions.json`.
-- `aisg_read_report`: read the latest sanitized 4-block `REPORT.md`.
+- `aisg_read_report`: read the latest sanitized 4-block `REPORT.md` (with optional `lang: "en" | "id"`).
 - `aisg_fix_plan`: generate a plain-language remediation preview under `strict`, `balanced` (default), or `auto` permission policies without editing protected files.
-- `aisg_verify_fix`: re-run scanners and anti-regression checks after fixes are made, rejecting unverified fix claims.
-- `aisg_history`: read past audit history trends for a project.
+- `aisg_verify_fix`: re-run scanners and anti-regression checks after fixes are made, rejecting unverified fix claims, and write updated `REPORT.md` / `REPORT.html`.
+- `aisg_history`: read past audit history trends and bilingual summaries for a project.
 
 ## Audit Execution Workflow
 
@@ -61,6 +61,7 @@ Inspect the detected project profile from `findings.json` under the central repo
 Read the checklists matching the project profile in this skill folder:
 - Web, Backend/API, Database, Frontend, Infrastructure: [web-api-database-checklist.md](./references/web-api-database-checklist.md)
 - E-Commerce, Pricing, Cart, Checkout, Webhooks: [ecommerce-checklist.md](./references/ecommerce-checklist.md)
+- AI Features, Prompts, Agents, and Quotas (whenever `ai_features` domain is detected): [ai-features-checklist.md](./references/ai-features-checklist.md)
 
 AI Hunter responsibilities:
 - Focus on business-flow and authorization flaws missed by static pattern rules (such as IDOR cross-user access, auth/admin bypass, server-side price tampering, race conditions, and webhook verification).
@@ -84,7 +85,7 @@ Write finalized AI findings to a temporary OS temp file (never inside `<TARGET_D
 node "<AISG_DIR>/src/cli.js" scan "<TARGET_DIR>" --ai-findings "<TMP_AI_FINDINGS_JSON>" --json
 ```
 
-AiSG merges Opengrep, Gitleaks, Trivy, OSV-Scanner, and AI findings, redacts raw secrets, enforces `.aisg-exceptions.json` (max 30-day expiry limit), keeps Critical/High `needs_validation` findings blocking until verified or dismissed, evaluates `PASSED` or `BLOCKED`, and writes `findings.json` plus 4-block `REPORT.md` to `~/.aisg/reports/<project-name>/`.
+AiSG merges Opengrep, Gitleaks, Trivy, OSV-Scanner, and AI findings, redacts raw secrets, enforces `.aisg-exceptions.json` (max 30-day expiry limit, optionally created via `node src/cli.js waive <project>` with explicit approval), keeps Critical/High `needs_validation` findings blocking until verified or dismissed, evaluates `PASSED` or `BLOCKED`, computes `progress_from_previous`, and writes `findings.json`, 4-block `REPORT.md`, and offline visual `REPORT.html` to `~/.aisg/reports/<project-name>/`.
 
 ### Step 6: Present Results to the User
 Read the generated `REPORT.md` and present its 4-block summary clearly:
@@ -100,7 +101,7 @@ When the user commands fixing confirmed findings:
 1. Follow the requested permission mode (default is always **Balanced Mode / `balanced`**):
    - `strict`: wait for explicit user approval before modifying any file.
    - `balanced` (default): low-risk non-sensitive edits may proceed with mandatory re-testing; edits touching sensitive areas (login, sessions, access control, pricing, cart, coupons, checkout/payments, database queries, secrets/env files) **must pause for user approval**.
-   - `auto`: apply fixes and immediately re-test, while still forbidden from touching `.aisg-exceptions.json`, `rules/`, or real `.env` secret files.
+   - `auto`: apply fixes and immediately re-test, while still forbidden from touching `.aisg-exceptions.json`, `.aisg-live.json`, `.github/workflows/*.yml`, `CODEOWNERS`, `rules/`, or real `.env` secret files.
 2. Generate and show a fix preview before changing approval-gated files (`aisg_fix_plan` or CLI `fix-plan`):
    ```bash
    node "<AISG_DIR>/src/cli.js" fix-plan "<TARGET_DIR>" --fix-mode balanced --json

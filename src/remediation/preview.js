@@ -12,7 +12,8 @@ const IMPACT_ON_APP_BY_CATEGORY = {
   web: "Security headers, cookies, or cross-origin settings will be tightened for browser clients.",
   backend_api: "Server authorization checks, token verification, or URL and file validation will be tightened.",
   dependencies: "Outdated third-party libraries will be upgraded to patched versions, which may require small behavior checks.",
-  infra_devops: "Container or server settings will be restricted to minimal required permissions."
+  infra_devops: "Container or server settings will be restricted to minimal required permissions.",
+  ai_features: "AI prompts, model output handling, API keys, or tool permissions will be isolated on the server, so check AI feature responses and rate limits afterward."
 };
 
 function readDecisionEntry(decisions, findingId) {

@@ -35,12 +35,15 @@ export function normalizeFixMode(mode) {
 
 export function isProtectedControlFile(filePath) {
   if (!filePath) return false;
-  const posix = String(filePath).split("\\").join("/").replace(/^\/+/, "");
+  const posix = String(filePath).split("\\").join("/").replace(/^(?:\.\/|\/)+/, "");
+  const lowerPosix = posix.toLowerCase();
   const base = path.posix.basename(posix);
   const lowerBase = base.toLowerCase();
 
   if (PROTECTED_EXACT_NAMES.has(lowerBase)) return true;
-  if (posix.startsWith("rules/") && /\.(ya?ml)$/i.test(lowerBase)) return true;
+  if (lowerBase === "codeowners") return true;
+  if (/^\.github\/workflows\/[^/]+\.ya?ml$/i.test(lowerPosix)) return true;
+  if (lowerPosix.startsWith("rules/") && /\.(ya?ml)$/i.test(lowerBase)) return true;
   if (lowerBase.startsWith(".env") && !/\.(example|sample|template)$/i.test(lowerBase)) return true;
   if (/\.(pem|key|p12|pfx)$/i.test(lowerBase)) return true;
 

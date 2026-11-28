@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getIgnoredDirsForTarget } from "../detector/detect-project.js";
+import { getScannerExclusionsForTarget } from "../detector/detect-project.js";
 import { runScannerProcess } from "./runner.js";
 
 export async function runTrivyScanner({
@@ -22,8 +22,12 @@ export async function runTrivyScanner({
     "--quiet"
   ];
 
-  for (const dir of getIgnoredDirsForTarget(absTarget)) {
+  const { genericDirs, pythonVenvPaths } = getScannerExclusionsForTarget(absTarget);
+  for (const dir of genericDirs) {
     args.push("--skip-dirs", dir);
+  }
+  for (const venvRel of pythonVenvPaths) {
+    args.push("--skip-dirs", path.resolve(absTarget, venvRel));
   }
 
   args.push(absTarget);

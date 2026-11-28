@@ -77,6 +77,7 @@ export async function verifyFixesAndRetest({
   projectTestArgs = ["test"],
   remediationDecisions = null,
   outDir = null,
+  lang = "en",
   today = null,
   now = new Date()
 }) {
@@ -257,12 +258,14 @@ export async function verifyFixesAndRetest({
       toolsStatus,
       gateResult: { ...gateResult, tools_errors: toolsErrors, remediation_summary: remediationTrail },
       outDir,
+      lang,
       now
     });
 
     return {
       gate_status: gateResult.gate_status,
       block_reasons: gateResult.block_reasons,
+      progress_from_previous: written.structuredPayload.progress_from_previous,
       counts: gateResult.counts,
       tools_status: toolsStatus,
       ...(Object.keys(toolsErrors).length > 0 ? { tools_errors: toolsErrors } : {}),
@@ -270,7 +273,8 @@ export async function verifyFixesAndRetest({
       unproven_or_remaining: recheckedItems,
       anti_regression: antiRegression,
       findings_json: written.findingsJsonPath,
-      report_md: written.reportMdPath
+      report_md: written.reportMdPath,
+      report_html: written.reportHtmlPath
     };
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });

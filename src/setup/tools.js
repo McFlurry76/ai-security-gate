@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
-import { PINNED_TOOL_RELEASES, verifyBufferSha256 } from "./pinned-releases.js";
+import { getPinnedReleaseSpec, PINNED_TOOL_RELEASES, verifyBufferSha256 } from "./pinned-releases.js";
 
 export const TOOL_DEFINITIONS = {
   opengrep: {
@@ -134,6 +134,33 @@ function findOpengrepFallback(platform = process.platform, homeDir = os.homedir(
   return null;
 }
 
+function findManagedToolFallback(toolId, platform = process.platform, homeDir = os.homedir()) {
+  const baseDir = path.join(homeDir, ".aisg", "bin", toolId);
+  if (!fs.existsSync(baseDir)) {
+    return null;
+  }
+
+  const binName = platform === "win32" ? `${toolId}.exe` : toolId;
+  const latestCandidate = path.join(baseDir, "latest", binName);
+  if (fs.existsSync(latestCandidate)) {
+    return latestCandidate;
+  }
+
+  const entries = fs.readdirSync(baseDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+    .reverse();
+
+  for (const dir of entries) {
+    const candidate = path.join(baseDir, dir, binName);
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 export function locateToolBinary(toolId, options = {}) {
   const platform = options.platform || process.platform;
   const homeDir = options.homeDir || os.homedir();
@@ -164,7 +191,10 @@ export function locateToolBinary(toolId, options = {}) {
   }
 
   if (toolId === "opengrep") {
-    return findOpengrepFallback(platform, homeDir);
+    return findOpengrepFallback(platform, homeDir) || findManagedToolFallback(toolId, platform, homeDir);
+  }
+  if (toolId === "gitleaks" || toolId === "trivy") {
+    return findManagedToolFallback(toolId, platform, homeDir);
   }
   if (toolId === "zap") {
     return findZapFallback(platform, homeDir, options);
@@ -392,8 +422,20 @@ async function promptUserApproval(questionText) {
   });
 }
 
-export function getInstallSteps(missingIds, platform = process.platform) {
+export function getInstallSteps(missingIds, platform = process.platform, arch = process.arch) {
   return missingIds.map((id) => {
+    const pinnedSpec = getPinnedReleaseSpec(id, platform, arch);
+    if (pinnedSpec) {
+      const targetHint = id === "opengrep"
+        ? (platform === "win32" ? "%USERPROFILE%\\.opengrep\\cli\\" : "~/.opengrep/cli/")
+        : `~/.aisg/bin/${id}/`;
+      return {
+        id,
+        customInstaller: "pinned_release",
+        display: `Download and verify ${TOOL_DEFINITIONS[id].label} ${pinnedSpec.tag} (${pinnedSpec.assetName}, SHA-256 verified) into ${targetHint}`
+      };
+    }
+
     if (platform === "win32") {
       if (id === "gitleaks") {
         return {
@@ -409,13 +451,6 @@ export function getInstallSteps(missingIds, platform = process.platform) {
           command: "winget",
           args: ["install", "--id", "AquaSecurity.Trivy", "-e", "--accept-source-agreements", "--accept-package-agreements"],
           display: TOOL_DEFINITIONS.trivy.installHints.win32
-        };
-      }
-      if (id === "opengrep") {
-        return {
-          id,
-          customInstaller: "opengrep_win32",
-          display: `Download and verify Opengrep ${PINNED_TOOL_RELEASES.opengrep.tag} (${PINNED_TOOL_RELEASES.opengrep.win32_x64.assetName}) into %USERPROFILE%\\.opengrep\\cli\\`
         };
       }
       if (id === "osv-scanner") {
@@ -542,84 +577,174 @@ export async function runOptionalSetup(options = {}) {
   };
 }
 
-export async function installOpengrepWindows(homeDir = os.homedir(), options = {}) {
-  const ogRelease = PINNED_TOOL_RELEASES.opengrep;
-  const spec = ogRelease.win32_x64;
-  const tag = String(options.tag || ogRelease.tag).replace(/[^a-zA-Z0-9._-]/g, "");
+function getPinnedInstallBaseDir(toolId, homeDir) {
+  if (toolId === "opengrep") {
+    return path.join(homeDir, ".opengrep", "cli");
+  }
+  return path.join(homeDir, ".aisg", "bin", toolId);
+}
+
+function extractArchiveFile(archivePath, kind, versionDir, platform = process.platform) {
+  if (kind === "tar.gz") {
+    const tarBin = platform === "win32" ? "tar.exe" : "tar";
+    return spawnSync(tarBin, ["-xzf", archivePath, "-C", versionDir], {
+      encoding: "utf8",
+      windowsHide: true
+    });
+  }
+
+  if (kind === "zip") {
+    if (platform === "win32") {
+      return spawnSync("tar.exe", ["-xf", archivePath, "-C", versionDir], {
+        encoding: "utf8",
+        windowsHide: true
+      });
+    }
+    const unzipRes = spawnSync("unzip", ["-o", archivePath, "-d", versionDir], {
+      encoding: "utf8",
+      windowsHide: true
+    });
+    if (unzipRes.error?.code === "ENOENT") {
+      return spawnSync("tar", ["-xf", archivePath, "-C", versionDir], {
+        encoding: "utf8",
+        windowsHide: true
+      });
+    }
+    return unzipRes;
+  }
+
+  return { status: 1, stderr: `Unsupported archive format: ${kind}` };
+}
+
+function flattenNestedBinary(versionDir, binaryName) {
+  if (fs.existsSync(path.join(versionDir, binaryName))) {
+    return;
+  }
+  const subDirs = fs.readdirSync(versionDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+  for (const sub of subDirs) {
+    const nestedPath = path.join(versionDir, sub.name);
+    const nestedExe = path.join(nestedPath, binaryName);
+    if (fs.existsSync(nestedExe)) {
+      for (const item of fs.readdirSync(nestedPath)) {
+        fs.renameSync(path.join(nestedPath, item), path.join(versionDir, item));
+      }
+      fs.rmdirSync(nestedPath);
+      break;
+    }
+  }
+}
+
+function updateLatestLink(baseDir, versionDir, platform = process.platform) {
+  const latestLink = path.join(baseDir, "latest");
+  if (fs.existsSync(latestLink)) {
+    const st = fs.lstatSync(latestLink);
+    if (st.isSymbolicLink()) {
+      fs.unlinkSync(latestLink);
+    } else {
+      fs.rmSync(latestLink, { recursive: true, force: true });
+    }
+  }
+  try {
+    fs.symlinkSync(versionDir, latestLink, platform === "win32" ? "junction" : "dir");
+  } catch {
+    // Fallback if symlink/junction creation is restricted; locateToolBinary also searches version directories.
+  }
+}
+
+/**
+ * Downloads, SHA-256 verifies, and installs a pinned scanner release into a managed user directory.
+ */
+export async function installPinnedTool(toolId, homeDir = os.homedir(), options = {}) {
+  const platform = options.platform || process.platform;
+  const arch = options.arch || process.arch;
+  const spec = getPinnedReleaseSpec(toolId, platform, arch);
+
+  if (!spec && (!options.url || !options.expectedSha256)) {
+    const hint = TOOL_DEFINITIONS[toolId]?.installHints?.[platform] || TOOL_DEFINITIONS[toolId]?.installHints?.linux;
+    return {
+      id: toolId,
+      ok: false,
+      message: `No pinned binary release is registered for ${toolId} on ${platform}/${arch}. Install manually: ${hint}`
+    };
+  }
+
+  const rawTag = options.tag || spec?.tag || "custom";
+  const tag = String(rawTag).replace(/[^a-zA-Z0-9._-]/g, "");
   const downloadUrl = options.url || spec.url;
   const expectedSha256 = options.expectedSha256 || spec.sha256;
+  const assetName = options.assetName || spec?.assetName || `${toolId}-${tag}`;
+  const kind = options.kind || spec?.kind || "binary";
+  const binaryName = options.binaryName || spec?.binaryName || (platform === "win32" ? `${toolId}.exe` : toolId);
   const fetchImpl = options.fetchImpl || fetch;
 
-  const cliBase = path.join(homeDir, ".opengrep", "cli");
-  const versionDir = path.join(cliBase, tag);
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aisg-og-"));
-  const zipPath = path.join(tmpDir, spec.assetName);
+  const baseDir = getPinnedInstallBaseDir(toolId, homeDir);
+  const versionDir = path.join(baseDir, tag);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `aisg-${toolId}-`));
+  const downloadPath = path.join(tmpDir, assetName);
 
   try {
-    console.log(`Downloading Opengrep ${tag} (${spec.assetName})...`);
+    console.log(`Downloading ${toolId} ${tag} (${assetName})...`);
     const dl = await fetchImpl(downloadUrl, { headers: { "User-Agent": "AiSG-Setup" } });
     if (!dl.ok) {
-      return { id: "opengrep", ok: false, message: `Failed to download Opengrep (HTTP ${dl.status})` };
+      return { id: toolId, ok: false, message: `Failed to download ${toolId} (HTTP ${dl.status})` };
     }
+
     const buf = Buffer.from(await dl.arrayBuffer());
     const shaCheck = verifyBufferSha256(buf, expectedSha256);
     if (!shaCheck.ok) {
       return {
-        id: "opengrep",
+        id: toolId,
         ok: false,
-        message: `SHA-256 verification failed for ${spec.assetName}: expected ${shaCheck.expected}, got ${shaCheck.actual}. Extraction aborted.`
+        message: `SHA-256 verification failed for ${assetName}: expected ${shaCheck.expected}, got ${shaCheck.actual}. Extraction aborted.`
       };
     }
-    fs.writeFileSync(zipPath, buf);
 
     fs.mkdirSync(versionDir, { recursive: true });
-    const extractRes = spawnSync("tar.exe", ["-xf", zipPath, "-C", versionDir], {
-      encoding: "utf8",
-      windowsHide: true
-    });
-    if (extractRes.status !== 0) {
-      return { id: "opengrep", ok: false, message: `Failed to extract Opengrep archive: ${extractRes.stderr}` };
-    }
+    const targetBinary = path.join(versionDir, binaryName);
 
-    // Some releases unpack directly, others inside a single nested directory.
-    if (!fs.existsSync(path.join(versionDir, "opengrep.exe"))) {
-      const subDirs = fs.readdirSync(versionDir, { withFileTypes: true }).filter((d) => d.isDirectory());
-      for (const sub of subDirs) {
-        const nestedExe = path.join(versionDir, sub.name, "opengrep.exe");
-        if (fs.existsSync(nestedExe)) {
-          const nestedPath = path.join(versionDir, sub.name);
-          for (const item of fs.readdirSync(nestedPath)) {
-            fs.renameSync(path.join(nestedPath, item), path.join(versionDir, item));
-          }
-          fs.rmdirSync(nestedPath);
-          break;
-        }
+    if (kind === "binary") {
+      fs.writeFileSync(targetBinary, buf);
+    } else {
+      fs.writeFileSync(downloadPath, buf);
+      const extractRes = extractArchiveFile(downloadPath, kind, versionDir, platform);
+      if (extractRes.status !== 0) {
+        return {
+          id: toolId,
+          ok: false,
+          message: `Failed to extract ${toolId} archive: ${extractRes.stderr || extractRes.error?.message || "unknown error"}`
+        };
       }
+      flattenNestedBinary(versionDir, binaryName);
     }
 
-    const latestLink = path.join(cliBase, "latest");
-    if (fs.existsSync(latestLink)) {
-      const st = fs.lstatSync(latestLink);
-      if (st.isSymbolicLink()) {
-        fs.unlinkSync(latestLink);
-      } else {
-        fs.rmSync(latestLink, { recursive: true, force: true });
-      }
-    }
-    try {
-      fs.symlinkSync(versionDir, latestLink, "junction");
-    } catch {
-      // Fallback if junction creation is restricted; findOpengrepFallback still finds versionDir.
+    if (fs.existsSync(targetBinary) && platform !== "win32") {
+      fs.chmodSync(targetBinary, 0o755);
     }
 
-    return { id: "opengrep", ok: fs.existsSync(path.join(versionDir, "opengrep.exe")) };
+    updateLatestLink(baseDir, versionDir, platform);
+
+    return {
+      id: toolId,
+      ok: fs.existsSync(targetBinary),
+      path: targetBinary,
+      sha256: shaCheck.actual
+    };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
+export async function installOpengrepWindows(homeDir = os.homedir(), options = {}) {
+  return installPinnedTool("opengrep", homeDir, {
+    ...options,
+    platform: "win32",
+    arch: "x64"
+  });
+}
+
 export async function runSetup(options = {}) {
   const platform = options.platform || process.platform;
+  const arch = options.arch || process.arch;
   const status = checkTools(options);
 
   if (status.complete) {
@@ -631,7 +756,7 @@ export async function runSetup(options = {}) {
     };
   }
 
-  const steps = getInstallSteps(status.missing, platform);
+  const steps = getInstallSteps(status.missing, platform, arch);
 
   if (options.dryRun) {
     return {
@@ -675,8 +800,14 @@ export async function runSetup(options = {}) {
 
   const results = [];
   for (const step of steps) {
-    if (step.customInstaller === "opengrep_win32") {
-      results.push(await installOpengrepWindows(options.homeDir || os.homedir()));
+    if (step.customInstaller === "pinned_release" || step.customInstaller === "opengrep_win32") {
+      results.push(
+        await installPinnedTool(step.id, options.homeDir || os.homedir(), {
+          platform,
+          arch,
+          fetchImpl: options.fetchImpl
+        })
+      );
       continue;
     }
     if (!step.command) {

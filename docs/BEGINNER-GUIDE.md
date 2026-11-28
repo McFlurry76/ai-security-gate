@@ -13,11 +13,11 @@ This guide explains how **AiSG** (AI Security Gate) works in everyday language s
 When AI tools build a website or online store for you, the app can look polished while hiding dangerous mistakes, such as leaked payment keys, buyers reading someone else's order history, or shoppers changing prices from the browser.
 
 AiSG acts like a **pre-launch security checkpoint**:
-- Checks source code patterns (**Opengrep**).
-- Hunts for leftover passwords, tokens, and API secrets (**Gitleaks**).
+- Checks source code patterns (**Opengrep**, with 45 built-in MIT rules across JavaScript/TypeScript, Python, PHP, Go, and AI feature safety).
+- Hunts for leftover passwords, tokens, and API secrets (**Gitleaks**, backed by report redaction for Stripe, AWS, GitHub, Google/Gemini, Midtrans, Xendit, Supabase, and JWTs).
 - Checks third-party packages and server/Docker settings (**Trivy**, plus optional **OSV-Scanner**).
 - Optionally tests a locally running server safely (**OWASP ZAP**).
-- Uses a two-agent review for business logic flaws: **AI Hunter** proposes issues with exact code lines, and an independent **AI Verifier** tries to disprove false alarms so you are not flooded with noise.
+- Uses a two-agent review for business logic and AI-feature flaws: **AI Hunter** proposes issues with exact code lines (guided by dedicated web, e-commerce, and AI-feature checklists), and an independent **AI Verifier** tries to disprove false alarms so you are not flooded with noise.
 
 ---
 
@@ -33,7 +33,7 @@ Open a terminal inside the AiSG folder and run:
 node src/cli.js check-tools
 ```
 
-If `Opengrep`, `Gitleaks`, or `Trivy` is missing, run the guided setup (it always asks for your permission first):
+If `Opengrep`, `Gitleaks`, or `Trivy` is missing, run the guided setup (it verifies official pinned releases with SHA-256 checksums across Windows, macOS, and Linux, and always asks for your permission first):
 
 ```bash
 node src/cli.js setup
@@ -67,8 +67,9 @@ node src/cli.js scan "/path/to/your-project"
 
 Or in Antigravity, simply ask: **"Audit security of this project with AiSG"**.
 
-AiSG saves two report files in a separate central folder (`~/.aisg/reports/<project-name>/`):
-- `REPORT.md`: a 4-block human-friendly report.
+AiSG saves your report files in a separate central folder (`~/.aisg/reports/<project-name>/`):
+- `REPORT.md`: a 4-block human-friendly report (including progress compared to your previous run). Use `--lang id` if you prefer plain Indonesian text.
+- `REPORT.html`: an offline visual report you can open in any browser to filter findings, compare progress from the previous run, and copy summaries for your team.
 - `findings.json`: machine-readable findings used for re-testing and gate checks.
 
 Raw secret keys are automatically redacted so sharing a report never exposes real passwords.
@@ -102,9 +103,13 @@ node src/cli.js verify-fix "/path/to/your-project"
 
 ## 6. Time-Bound Temporary Waivers
 
-If a finding cannot be fixed right away for an urgent business reason, add `.aisg-exceptions.json` in your project root (see `templates/exceptions/.aisg-exceptions.example.json`) with four required fields: finding ID or fingerprint, reason, approver name, and expiration date (`YYYY-MM-DD`, at most **30 days** ahead).
+If a finding cannot be fixed right away for an urgent business reason, use the interactive helper or copy `templates/exceptions/.aisg-exceptions.example.json` to `.aisg-exceptions.json` in your project root with four required fields: finding ID or fingerprint, reason, approver name, and expiration date (`YYYY-MM-DD`, at most **30 days** ahead):
 
-Any waiver longer than 30 days or past `expires_at` is **automatically rejected** and blocks the gate again. Also copy `templates/github-actions/CODEOWNERS.example` into `.github/CODEOWNERS` so team members cannot add waivers in Pull Requests without owner approval.
+```bash
+node src/cli.js waive "/path/to/your-project"
+```
+
+Any waiver longer than 30 days or past `expires_at` is **automatically rejected** and blocks the gate again. Also copy `templates/github-actions/CODEOWNERS.example` into `.github/CODEOWNERS` so team members cannot add waivers in Pull Requests without owner approval. Both `CODEOWNERS` and `.github/workflows/*.yml` guard files are also blocked from automatic AI edits across all remediation modes.
 
 ---
 

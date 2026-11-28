@@ -1,0 +1,161 @@
+rules:
+  - id: aisg-py-sql-format-percent-injection
+    languages: [python]
+    severity: ERROR
+    message: Python database query formats SQL strings with percent operator or .format(), exposing the app to SQL injection.
+    metadata:
+      category: database
+      cwe: CWE-89
+      owasp: OWASP-A03
+      impact: Attackers can read, alter, or delete records stored in your database.
+      remediation: Pass user input as separate bound parameters to cursor.execute() or ORM query methods instead of formatting SQL text.
+    pattern-either:
+      - pattern: $CUR.execute("..." % $INPUT)
+      - pattern: $CUR.execute("..." % (...))
+      - pattern: $CUR.execute("...".format(...))
+      - pattern: $DB.execute(text(f"... {$INPUT} ..."))
+      - pattern: $DB.execute(text("..." + $INPUT + "..."))
+
+  - id: aisg-py-ssrf-request-url
+    languages: [python]
+    severity: ERROR
+    message: Python server fetches an external URL directly from user request input without allowlist validation.
+    metadata:
+      category: web
+      cwe: CWE-918
+      owasp: OWASP-A10
+      impact: Attackers can abuse the server to probe internal services or read cloud metadata credentials.
+      remediation: Validate target hostnames against an explicit domain allowlist and reject private or loopback IP addresses.
+    pattern-either:
+      - pattern: requests.get($REQ.args[...], ...)
+      - pattern: requests.get($REQ.args.get(...), ...)
+      - pattern: requests.get($REQ.json[...], ...)
+      - pattern: requests.get($REQ.json.get(...), ...)
+      - pattern: requests.post($REQ.args[...], ...)
+      - pattern: requests.post($REQ.json.get(...), ...)
+      - pattern: httpx.get($REQ.query_params[...], ...)
+      - pattern: httpx.get($REQ.query_params.get(...), ...)
+      - pattern: urllib.request.urlopen($REQ.args[...], ...)
+      - pattern: urllib.request.urlopen($REQ.args.get(...), ...)
+
+  - id: aisg-py-path-traversal
+    languages: [python]
+    severity: ERROR
+    message: Python handler opens or sends a file using an unchecked path from the incoming request.
+    metadata:
+      category: backend_api
+      cwe: CWE-22
+      owasp: OWASP-A01
+      impact: Attackers can traverse parent directories to read configuration files or server secrets.
+      remediation: Strip directory segments using os.path.basename and verify the resolved path stays inside the intended base directory.
+    pattern-either:
+      - pattern: send_file($REQ.args[...], ...)
+      - pattern: send_file($REQ.args.get(...), ...)
+      - pattern: open($REQ.args[...], ...)
+      - pattern: open($REQ.args.get(...), ...)
+      - pattern: FileResponse($REQ.query_params[...], ...)
+      - pattern: FileResponse($REQ.query_params.get(...), ...)
+
+  - id: aisg-py-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Python code deserializes untrusted data using pickle or unsafe YAML loading, enabling remote code execution.
+    metadata:
+      category: backend_api
+      cwe: CWE-502
+      owasp: OWASP-A08
+      impact: Attackers sending crafted payloads can execute arbitrary Python code on the server.
+      remediation: Replace pickle with json.loads for untrusted inputs and always use yaml.safe_load instead of yaml.load.
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: yaml.unsafe_load(...)
+      - patterns:
+          - pattern: yaml.load($DATA, ...)
+          - pattern-not: yaml.load($DATA, Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load($DATA, Loader=SafeLoader, ...)
+          - pattern-not: yaml.load($DATA, Loader=yaml.CSafeLoader, ...)
+
+  - id: aisg-py-client-trusted-payment
+    languages: [python]
+    severity: ERROR
+    message: Payment price, total, or discount is read directly from client request input during processing.
+    metadata:
+      category: ecommerce
+      cwe: CWE-602
+      owasp: OWASP-A04
+      impact: Shoppers can manipulate requests to pay zero or altered amounts for orders.
+      remediation: Compute item prices, discounts, and order totals strictly on the server from database product records.
+    pattern-either:
+      - pattern: $REQ.json["price"]
+      - pattern: $REQ.json["total"]
+      - pattern: $REQ.json["total_amount"]
+      - pattern: $REQ.json["amount"]
+      - pattern: $REQ.json["discount"]
+      - pattern: $REQ.json.get("price", ...)
+      - pattern: $REQ.json.get("total", ...)
+      - pattern: $REQ.json.get("amount", ...)
+      - pattern: $REQ.json.get("discount", ...)
+      - pattern: $REQ.form.get("price", ...)
+      - pattern: $REQ.form.get("total", ...)
+      - pattern: $REQ.form.get("amount", ...)
+      - pattern: $REQ.POST.get("price", ...)
+      - pattern: $REQ.POST.get("total", ...)
+      - pattern: $REQ.POST.get("amount", ...)
+
+  - id: aisg-py-jwt-unverified-decode
+    languages: [python]
+    severity: ERROR
+    message: Python JWT decoding disables signature verification, allowing forged authentication tokens.
+    metadata:
+      category: backend_api
+      cwe: CWE-347
+      owasp: OWASP-A07
+      impact: Attackers can forge unsigned tokens and impersonate any account including administrators.
+      remediation: Always enable signature verification with an explicit algorithms allowlist such as ["HS256"] or ["RS256"].
+    pattern: |
+      jwt.decode(..., options={..., "verify_signature": False, ...}, ...)
+
+  - id: aisg-py-insecure-cookie-flags
+    languages: [python]
+    severity: WARNING
+    message: Python response cookie disables httponly or secure protection flags.
+    metadata:
+      category: web
+      cwe: CWE-1004
+      owasp: OWASP-A05
+      impact: Session cookies risk interception over plain HTTP or theft through client-side script injection.
+      remediation: Set httponly=True, secure=True, and samesite="Lax" or "Strict" on session cookies.
+    pattern-either:
+      - pattern: $RESP.set_cookie(..., httponly=False, ...)
+      - pattern: $RESP.set_cookie(..., secure=False, ...)
+
+  - id: aisg-py-hardcoded-secret-fallback
+    languages: [python]
+    severity: ERROR
+    message: Python environment secret lookup falls back to a hardcoded string literal in source code.
+    metadata:
+      category: secrets
+      cwe: CWE-798
+      owasp: OWASP-A07
+      impact: If the environment variable is unset in production, the app silently uses a known fallback secret.
+      remediation: Remove default fallback strings for secrets and fail startup immediately if required variables are missing.
+    pattern-either:
+      - patterns:
+          - pattern: os.getenv("JWT_SECRET", "...")
+          - pattern-not: os.getenv("JWT_SECRET", "")
+      - patterns:
+          - pattern: os.getenv("SECRET_KEY", "...")
+          - pattern-not: os.getenv("SECRET_KEY", "")
+      - patterns:
+          - pattern: os.getenv("API_SECRET", "...")
+          - pattern-not: os.getenv("API_SECRET", "")
+      - patterns:
+          - pattern: os.getenv("STRIPE_SECRET_KEY", "...")
+          - pattern-not: os.getenv("STRIPE_SECRET_KEY", "")
+      - patterns:
+          - pattern: os.environ.get("JWT_SECRET", "...")
+          - pattern-not: os.environ.get("JWT_SECRET", "")
+      - patterns:
+          - pattern: os.environ.get("SECRET_KEY", "...")
+          - pattern-not: os.environ.get("SECRET_KEY", "")

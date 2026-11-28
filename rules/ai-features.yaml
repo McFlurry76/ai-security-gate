@@ -1,0 +1,131 @@
+rules:
+  - id: aisg-ai-browser-sdk-dangerous-key
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: AI SDK enables browser-side API key usage or embeds a hardcoded AI provider key in source code.
+    metadata:
+      category: ai_features
+      cwe: CWE-798
+      owasp: OWASP-LLM02
+      impact: Anyone inspecting browser traffic or source code can extract and abuse the AI provider key at your expense.
+      remediation: Move all AI provider SDK calls to authenticated server endpoints and load API keys exclusively from server environment variables.
+    pattern-either:
+      - pattern: |
+          new OpenAI({ ..., dangerouslyAllowBrowser: true, ... })
+      - pattern: |
+          new OpenAI({ ..., apiKey: "...", ... })
+      - pattern: |
+          new Anthropic({ ..., apiKey: "...", ... })
+      - pattern: |
+          new GoogleGenAI({ ..., apiKey: "...", ... })
+
+  - id: aisg-ai-public-env-provider-key
+    languages: [generic]
+    paths:
+      include:
+        - "*.env*"
+        - "*.js"
+        - "*.jsx"
+        - "*.ts"
+        - "*.tsx"
+    severity: ERROR
+    message: AI provider API key uses a public client-exposed environment prefix and will leak into browser bundles.
+    metadata:
+      category: ai_features
+      cwe: CWE-200
+      owasp: OWASP-LLM02
+      impact: Any site visitor can steal the AI API key from the client bundle and rack up unauthorized provider charges.
+      remediation: Remove public client prefixes (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_) and call the AI provider strictly from server code.
+    pattern-regex: \b(NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC)_[A-Z0-9_]*(OPENAI|ANTHROPIC|GEMINI|CLAUDE|AI_API)[A-Z0-9_]*KEY\b
+
+  - id: aisg-ai-output-to-exec-js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Raw AI model response is passed directly into code execution, shell execution, or HTML rendering without validation.
+    metadata:
+      category: ai_features
+      cwe: CWE-95
+      owasp: OWASP-LLM05
+      impact: Prompt injection can trick the AI model into executing arbitrary commands, code, or scripts on your server or in user browsers.
+      remediation: Parse AI responses as plain text or validate structured JSON against a strict allowlist; never pass model output to eval, exec, or raw HTML sinks.
+    pattern-either:
+      - pattern: eval($RESP.choices[0].message.content)
+      - pattern: new Function($RESP.choices[0].message.content)
+      - pattern: exec($RESP.choices[0].message.content, ...)
+      - pattern: execSync($RESP.choices[0].message.content, ...)
+      - pattern: eval($RESP.text)
+      - pattern: exec($RESP.text, ...)
+      - pattern: execSync($RESP.text, ...)
+      - pattern: $EL.innerHTML = $RESP.choices[0].message.content
+
+  - id: aisg-ai-output-to-exec-py
+    languages: [python]
+    severity: ERROR
+    message: Python code passes raw AI model output directly into eval(), exec(), or shell execution.
+    metadata:
+      category: ai_features
+      cwe: CWE-95
+      owasp: OWASP-LLM05
+      impact: Prompt injection against the AI model can escalate directly into remote code execution on your server.
+      remediation: Treat AI responses as untrusted strings and never execute them with eval, exec, os.system, or subprocess(..., shell=True).
+    pattern-either:
+      - pattern: eval($RESP.choices[0].message.content)
+      - pattern: exec($RESP.choices[0].message.content)
+      - pattern: os.system($RESP.choices[0].message.content)
+      - pattern: subprocess.run($RESP.choices[0].message.content, ..., shell=True, ...)
+      - pattern: eval($RESP.text)
+      - pattern: exec($RESP.text)
+      - pattern: os.system($RESP.text)
+      - pattern: subprocess.run($RESP.text, ..., shell=True, ...)
+
+  - id: aisg-ai-system-prompt-user-concat-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Untrusted user request input is interpolated directly inside an AI system prompt message.
+    metadata:
+      category: ai_features
+      cwe: CWE-74
+      owasp: OWASP-LLM01
+      impact: Users can inject instructions at the system-prompt privilege level to override guardrails or extract hidden instructions.
+      remediation: Keep system instructions static inside a dedicated system role and pass untrusted user inputs strictly in the user role.
+    pattern-either:
+      - pattern: |
+          [{ role: "system", content: `...${$REQ.body.$FIELD}...` }, ...]
+      - pattern: |
+          [{ role: "system", content: `...${$REQ.query.$FIELD}...` }, ...]
+      - pattern: |
+          { role: "system", content: "..." + $REQ.body.$FIELD }
+      - pattern: |
+          { role: "system", content: "..." + $REQ.query.$FIELD }
+
+  - id: aisg-ai-system-prompt-user-concat-py
+    languages: [python]
+    severity: WARNING
+    message: Untrusted user request input is interpolated directly inside an AI system prompt message.
+    metadata:
+      category: ai_features
+      cwe: CWE-74
+      owasp: OWASP-LLM01
+      impact: Users can inject instructions at the system-prompt privilege level to override guardrails or extract hidden instructions.
+      remediation: Keep system instructions static inside a dedicated system role and pass untrusted user inputs strictly in the user role.
+    pattern-either:
+      - pattern: |
+          {"role": "system", "content": f"...{$REQ.json[...]}..."}
+      - pattern: |
+          {"role": "system", "content": f"...{$REQ.json.get(...)}..."}
+      - pattern: |
+          {"role": "system", "content": f"...{$REQ.args[...]}..."}
+      - pattern: |
+          {"role": "system", "content": f"...{$REQ.args.get(...)}..."}
+      - pattern: |
+          {"role": "system", "content": f"...{$REQ.form[...]}..."}
+      - pattern: |
+          {"role": "system", "content": f"...{$REQ.form.get(...)}..."}
+      - patterns:
+          - pattern-inside: |
+              def $FN(...):
+                  ...
+                  $TOPIC = $REQ.json[...]
+                  ...
+          - pattern: |
+              {"role": "system", "content": f"...{$TOPIC}..."}

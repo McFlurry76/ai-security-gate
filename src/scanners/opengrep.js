@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getIgnoredDirsForTarget } from "../detector/detect-project.js";
+import { getScannerExclusionsForTarget } from "../detector/detect-project.js";
 import { runScannerProcess } from "./runner.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,8 +29,12 @@ export async function runSastScanner({
     args.push("--config", extraRulesDir);
   }
 
-  for (const dir of getIgnoredDirsForTarget(targetDir)) {
+  const { genericDirs, pythonVenvPaths } = getScannerExclusionsForTarget(targetDir);
+  for (const dir of genericDirs) {
     args.push("--exclude", dir);
+  }
+  for (const venvRel of pythonVenvPaths) {
+    args.push("--exclude", `${venvRel}/**`);
   }
 
   args.push(path.resolve(targetDir));

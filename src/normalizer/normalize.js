@@ -11,6 +11,7 @@ const CATEGORY_MAP = new Map([
   ["ecommerce", "ecommerce"],
   ["infra_devops", "infra_devops"],
   ["frontend", "frontend"],
+  ["ai_features", "ai_features"],
   ["secrets", "secrets"],
   ["dependencies", "dependencies"]
 ]);

@@ -1,13 +1,16 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import readline from "node:readline";
 import { pathToFileURL } from "node:url";
 import { detectProject } from "./detector/detect-project.js";
 import { evaluateGate } from "./gate/evaluate.js";
+import { buildValidatedExceptionEntry, saveExceptionEntry } from "./gate/exceptions.js";
 import { normalizeAllFindings } from "./normalizer/normalize.js";
 import { buildFixPlan, renderFixPreviewMarkdown, writeFixPlanArtifacts } from "./remediation/preview.js";
 import { verifyFixesAndRetest } from "./remediation/retest.js";
 import { appendGithubStepSummary } from "./reporter/github-summary.js";
+import { normalizeReportLang } from "./reporter/i18n.js";
 import { formatHistoryMarkdown, readProjectHistory, writeAuditReports } from "./reporter/report.js";
 import { DEFAULT_RULES_DIR } from "./scanners/opengrep.js";
 import { runStaticSecuritySuite } from "./scanners/suite.js";
@@ -54,13 +57,14 @@ Usage:
   aisg setup [--yes] [--dry-run] [--include-optional] [--tools osv-scanner,zap] [--sast-engine opengrep|semgrep]
   aisg install-plugin [--client <names|detected|all>] [--scope global|project] [--target-dir <project-folder>] [--profile <name>] [--list-clients] [--target <plugin-folder>] [--yes] [--dry-run] [--json]
   aisg init-ci <project-folder> [--force] [--yes] [--dry-run] [--json]
-  aisg scan <project-folder> [--ai-findings <file.json>] [--out <folder>] [--rules <folder>] [--sast-engine opengrep|semgrep] [--skip-osv] [--github-summary] [--date YYYY-MM-DD] [--json]
-  aisg scan-live <local-or-staging-url> [--target <project-folder>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--out <folder>] [--date YYYY-MM-DD] [--json]
+  aisg scan <project-folder> [--ai-findings <file.json>] [--out <folder>] [--rules <folder>] [--sast-engine opengrep|semgrep] [--skip-osv] [--github-summary] [--lang en|id] [--date YYYY-MM-DD] [--json]
+  aisg scan-live <local-or-staging-url> [--target <project-folder>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--out <folder>] [--lang en|id] [--date YYYY-MM-DD] [--json]
   aisg fix-plan <project-folder> [--findings <findings.json>] [--fix-mode strict|balanced|auto] [--decisions <file.json>] [--out <folder>] [--json]
-  aisg verify-fix <project-folder> [--findings <findings.json>] [--target-url <url>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--endpoint-checks <file.json>] [--allow-project-test] [--github-summary] [--out <folder>] [--date YYYY-MM-DD] [--json]
-  aisg history <project-folder> [--json]
-  aisg gate <project-folder> --findings <findings.json> [--date YYYY-MM-DD] [--out <folder>] [--json]
-  aisg report --findings <findings.json> [--target <project-folder>] [--out <folder>] [--date YYYY-MM-DD]
+  aisg verify-fix <project-folder> [--findings <findings.json>] [--target-url <url>] [--mode quick|full] [--auth-header "<header>"] [--confirm-staging] [--zap-api <url>] [--endpoint-checks <file.json>] [--allow-project-test] [--github-summary] [--out <folder>] [--lang en|id] [--date YYYY-MM-DD] [--json]
+  aisg waive <project-folder> [--finding <id-or-number>] [--reason "<text>"] [--approved-by "<name>"] [--days <1-30>] [--findings <findings.json>] [--date YYYY-MM-DD] [--yes] [--dry-run] [--json]
+  aisg history <project-folder> [--lang en|id] [--json]
+  aisg gate [<project-folder>] [--findings <findings.json>] [--date YYYY-MM-DD] [--out <folder>] [--lang en|id] [--json]
+  aisg report [<project-folder>] [--findings <findings.json>] [--target <project-folder>] [--out <folder>] [--lang en|id] [--date YYYY-MM-DD]
 `);
 }
 
@@ -213,12 +217,14 @@ async function handleScan(positionals, flags) {
     });
     gateResult.tools_errors = toolsErrors;
 
+    const lang = normalizeReportLang(flags.lang);
     const written = writeAuditReports({
       targetDir,
       profile,
       toolsStatus,
       gateResult,
-      outDir: typeof flags.out === "string" ? flags.out : null
+      outDir: typeof flags.out === "string" ? flags.out : null,
+      lang
     });
 
     if (flags["github-summary"] || process.env.GITHUB_STEP_SUMMARY) {
@@ -231,11 +237,13 @@ async function handleScan(positionals, flags) {
           {
             gate_status: gateResult.gate_status,
             block_reasons: gateResult.block_reasons,
+            progress_from_previous: written.structuredPayload.progress_from_previous,
             counts: gateResult.counts,
             tools_status: toolsStatus,
             ...(Object.keys(toolsErrors).length > 0 ? { tools_errors: toolsErrors } : {}),
             findings_json: written.findingsJsonPath,
-            report_md: written.reportMdPath
+            report_md: written.reportMdPath,
+            report_html: written.reportHtmlPath
           },
           null,
           2
@@ -244,6 +252,9 @@ async function handleScan(positionals, flags) {
     } else {
       const label = gateResult.gate_status === "PASSED" ? "PASSED" : "BLOCKED";
       console.log(`AiSG Gate Status: ${label}`);
+      if (written.structuredPayload.progress_from_previous?.summary_text) {
+        console.log(`- Progress: ${written.structuredPayload.progress_from_previous.summary_text}`);
+      }
       if (gateResult.block_reasons.length > 0) {
         for (const r of gateResult.block_reasons) {
           console.log(`- Reason: ${r}`);
@@ -254,6 +265,7 @@ async function handleScan(positionals, flags) {
       }
       console.log(`JSON Findings: ${written.findingsJsonPath}`);
       console.log(`Human Report (4 Blocks): ${written.reportMdPath}`);
+      console.log(`Visual Report (Browser): ${written.reportHtmlPath}`);
     }
 
     process.exitCode = gateResult.gate_status === "PASSED" ? 0 : 2;
@@ -346,12 +358,14 @@ async function handleScanLive(positionals, flags) {
       requireZap: true
     });
 
+    const lang = normalizeReportLang(flags.lang);
     const written = writeAuditReports({
       targetDir,
       profile,
       toolsStatus,
       gateResult,
-      outDir: typeof flags.out === "string" ? flags.out : null
+      outDir: typeof flags.out === "string" ? flags.out : null,
+      lang
     });
 
     if (flags["github-summary"] || process.env.GITHUB_STEP_SUMMARY) {
@@ -366,10 +380,12 @@ async function handleScanLive(positionals, flags) {
             mode,
             target_url: targetUrl,
             block_reasons: gateResult.block_reasons,
+            progress_from_previous: written.structuredPayload.progress_from_previous,
             counts: gateResult.counts,
             tools_status: toolsStatus,
             findings_json: written.findingsJsonPath,
-            report_md: written.reportMdPath
+            report_md: written.reportMdPath,
+            report_html: written.reportHtmlPath
           },
           null,
           2
@@ -384,6 +400,7 @@ async function handleScanLive(positionals, flags) {
       }
       console.log(`JSON Findings: ${written.findingsJsonPath}`);
       console.log(`Human Report (4 Blocks): ${written.reportMdPath}`);
+      console.log(`Visual Report (Browser): ${written.reportHtmlPath}`);
     }
 
     process.exitCode = gateResult.gate_status === "PASSED" ? 0 : 2;
@@ -393,15 +410,17 @@ async function handleScanLive(positionals, flags) {
 }
 
 async function handleGateOrReport(command, positionals, flags) {
-  const findingsFile = flags.findings;
-  if (!findingsFile || !fs.existsSync(path.resolve(findingsFile))) {
-    console.error("You must provide a valid --findings <findings.json> path.");
+  const targetDir = path.resolve(positionals[0] || flags.target || ".");
+  const findingsFile = typeof flags.findings === "string"
+    ? path.resolve(flags.findings)
+    : findLatestReportFile(targetDir, "findings.json");
+  if (!findingsFile || !fs.existsSync(findingsFile)) {
+    console.error("You must provide a valid --findings <findings.json> path or run `aisg scan` first.");
     process.exitCode = 1;
     return;
   }
 
-  const prevData = JSON.parse(fs.readFileSync(path.resolve(findingsFile), "utf8"));
-  const targetDir = path.resolve(positionals[0] || flags.target || ".");
+  const prevData = JSON.parse(fs.readFileSync(findingsFile, "utf8"));
   const gateResult = evaluateGate({
     targetDir,
     findings: prevData.findings || [],
@@ -415,13 +434,15 @@ async function handleGateOrReport(command, positionals, flags) {
       profile: prevData.profile || detectProject(targetDir),
       toolsStatus: prevData.tools_status || {},
       gateResult,
-      outDir: typeof flags.out === "string" ? flags.out : null
+      outDir: typeof flags.out === "string" ? flags.out : null,
+      lang: normalizeReportLang(flags.lang)
     });
     if (flags.json) {
-      console.log(JSON.stringify({ gate_status: gateResult.gate_status, report_md: written.reportMdPath, findings_json: written.findingsJsonPath }, null, 2));
+      console.log(JSON.stringify({ gate_status: gateResult.gate_status, report_md: written.reportMdPath, report_html: written.reportHtmlPath, findings_json: written.findingsJsonPath }, null, 2));
     } else {
       console.log(`AiSG Gate Status: ${gateResult.gate_status === "PASSED" ? "PASSED" : "BLOCKED"}`);
       console.log(`Updated report saved at: ${written.reportMdPath}`);
+      console.log(`Visual report saved at: ${written.reportHtmlPath}`);
     }
   } else if (flags.json) {
     console.log(JSON.stringify({ gate_status: gateResult.gate_status, block_reasons: gateResult.block_reasons, counts: gateResult.counts, exceptions: gateResult.exceptions }, null, 2));
@@ -531,6 +552,7 @@ async function handleVerifyFix(positionals, flags) {
     allowProjectTestScript: Boolean(flags["allow-project-test"]),
     remediationDecisions: decisions,
     outDir: typeof flags.out === "string" ? flags.out : null,
+    lang: normalizeReportLang(flags.lang),
     today: typeof flags.date === "string" ? flags.date : null
   });
 
@@ -549,8 +571,112 @@ async function handleVerifyFix(positionals, flags) {
       console.log(`- Block Reason: ${r}`);
     }
     console.log(`Updated report saved at: ${res.report_md}`);
+    console.log(`Visual report saved at: ${res.report_html}`);
   }
   process.exitCode = res.gate_status === "PASSED" ? 0 : 2;
+}
+
+function askLine(rl, promptText) {
+  return new Promise((resolve) => rl.question(promptText, (ans) => resolve(ans.trim())));
+}
+
+async function handleWaive(positionals, flags) {
+  const targetDir = path.resolve(positionals[0] || flags.target || ".");
+  if (!fs.existsSync(targetDir) || !fs.statSync(targetDir).isDirectory()) {
+    console.error(`Target project directory not found: ${targetDir}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const findingsFile = flags.findings
+    ? path.resolve(flags.findings)
+    : findLatestReportFile(targetDir, "findings.json");
+  const openFindings = [];
+  if (findingsFile && fs.existsSync(findingsFile)) {
+    const parsed = JSON.parse(fs.readFileSync(findingsFile, "utf8"));
+    for (const f of parsed.findings || []) {
+      if (f.verification_status !== "rejected" && f.retest_status !== "fixed_verified" && f.retest_status !== "waived") {
+        openFindings.push(f);
+      }
+    }
+  }
+
+  let findingRef = typeof flags.finding === "string" ? flags.finding.trim() : "";
+  let reason = typeof flags.reason === "string" ? flags.reason.trim() : "";
+  let approvedBy = typeof flags["approved-by"] === "string"
+    ? flags["approved-by"].trim()
+    : (typeof flags.approver === "string" ? flags.approver.trim() : "");
+  let daysRaw = typeof flags.days === "string" ? flags.days.trim() : "";
+
+  if ((!findingRef || !reason || !approvedBy || !daysRaw) && process.stdin.isTTY) {
+    if (openFindings.length > 0) {
+      console.log("Open findings eligible for temporary exception:");
+      openFindings.forEach((f, idx) => {
+        console.log(`${idx + 1}. ${f.finding_id} [${String(f.severity || "").toUpperCase()}] ${f.title} (${f.location?.file || "unknown"}:${f.location?.start_line || 1})`);
+      });
+    }
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      if (!findingRef) findingRef = await askLine(rl, "Select finding number or ID (e.g. 1 or AISG-OPENGREP-001): ");
+      if (!reason) reason = await askLine(rl, "Deferral reason: ");
+      if (!approvedBy) approvedBy = await askLine(rl, "Approved by (your name): ");
+      if (!daysRaw) daysRaw = await askLine(rl, "Deferral duration in days (1 to 30 max): ");
+    } finally {
+      rl.close();
+    }
+  }
+
+  let selectedId = findingRef;
+  let selectedFp = null;
+  if (/^\d+$/.test(findingRef)) {
+    const idx = Number.parseInt(findingRef, 10) - 1;
+    if (idx < 0 || idx >= openFindings.length) {
+      const msg = "Selected finding number does not match any open finding in the latest audit report.";
+      if (flags.json) console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+      else console.error(msg);
+      process.exitCode = 1;
+      return;
+    }
+    selectedId = openFindings[idx].finding_id;
+    selectedFp = openFindings[idx].fingerprint || null;
+  } else {
+    const matched = openFindings.find((f) => f.finding_id === findingRef || f.fingerprint === findingRef);
+    if (matched) {
+      selectedId = matched.finding_id;
+      selectedFp = matched.fingerprint || null;
+    }
+  }
+
+  const today = typeof flags.date === "string" ? flags.date : null;
+  const validated = buildValidatedExceptionEntry({
+    findingId: selectedId || null,
+    fingerprint: selectedFp,
+    reason,
+    approvedBy,
+    days: Number(daysRaw),
+    today
+  });
+  if (!validated.ok) {
+    if (flags.json) console.log(JSON.stringify({ ok: false, error: validated.error }, null, 2));
+    else console.error(validated.error);
+    process.exitCode = 1;
+    return;
+  }
+
+  const saved = await saveExceptionEntry({
+    targetDir,
+    entry: validated.entry,
+    today,
+    yes: Boolean(flags.yes),
+    dryRun: Boolean(flags["dry-run"])
+  });
+
+  if (flags.json) {
+    console.log(JSON.stringify(saved, null, 2));
+  } else {
+    console.log(saved.message || saved.error);
+  }
+  process.exitCode = saved.ok ? 0 : 1;
 }
 
 async function handleHistory(positionals, flags) {
@@ -559,7 +685,7 @@ async function handleHistory(positionals, flags) {
   if (flags.json) {
     console.log(JSON.stringify(hist, null, 2));
   } else {
-    console.log(formatHistoryMarkdown(targetDir, hist.entries));
+    console.log(formatHistoryMarkdown(targetDir, hist.entries, normalizeReportLang(flags.lang)));
   }
   process.exitCode = 0;
 }
@@ -627,6 +753,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (command === "scan-live") return handleScanLive(positionals, flags);
   if (command === "fix-plan") return handleFixPlan(positionals, flags);
   if (command === "verify-fix") return handleVerifyFix(positionals, flags);
+  if (command === "waive" || command === "init-exception") return handleWaive(positionals, flags);
   if (command === "history") return handleHistory(positionals, flags);
   if (command === "gate" || command === "report") return handleGateOrReport(command, positionals, flags);
   printHelp();
