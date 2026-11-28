@@ -1,0 +1,10 @@
+{
+  "exceptions": [
+    {
+      "finding_id": "AISG-TRIVY-001",
+      "reason": "Paket ini hanya dipakai pada skrip ekspor internal yang belum dibuka ke pengguna luar; pembaruan dijadwalkan akhir minggu ini.",
+      "approved_by": "Nama Pemilik Proyek",
+      "expires_at": "2026-12-31"
+    }
+  ]
+}

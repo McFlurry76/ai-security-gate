@@ -1,0 +1,120 @@
+rules:
+  - id: aisg-js-sql-template-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Permintaan database disusun dengan menggabungkan teks secara langsung sehingga berisiko disusupi perintah database.
+    metadata:
+      category: database
+      cwe: CWE-89
+      owasp: OWASP-A03
+      impact: Penyerang dapat membaca, mengubah, atau menghapus isi database aplikasi.
+      remediation: Gunakan parameterized query atau placeholder bawaan pustaka database, jangan tempelkan masukan pengguna langsung ke teks query.
+    pattern-either:
+      - pattern: $DB.query(`...${$INPUT}...`, ...)
+      - pattern: $DB.query(`...${$INPUT}...`)
+      - pattern: $DB.execute(`...${$INPUT}...`, ...)
+      - pattern: $DB.execute(`...${$INPUT}...`)
+      - pattern: $DB.all(`...${$INPUT}...`, ...)
+      - pattern: $DB.all(`...${$INPUT}...`)
+      - pattern: $DB.run(`...${$INPUT}...`, ...)
+      - pattern: $DB.run(`...${$INPUT}...`)
+      - pattern: $DB.query("..." + $INPUT + "...", ...)
+      - pattern: $DB.query("..." + $INPUT + "...")
+
+  - id: aisg-py-sql-fstring-injection
+    languages: [python]
+    severity: ERROR
+    message: Perintah database Python disusun memakai f-string atau penggabungan teks langsung sehingga rawan penyusupan database.
+    metadata:
+      category: database
+      cwe: CWE-89
+      owasp: OWASP-A03
+      impact: Penyerang dapat mencuri atau merusak seluruh data pada database.
+      remediation: Pakai parameter terpisah seperti cursor.execute("SELECT ... WHERE id = %s", (user_id,)).
+    pattern-either:
+      - pattern: $CUR.execute(f"... {$INPUT} ...")
+      - pattern: $CUR.execute("..." + $INPUT + "...")
+
+  - id: aisg-js-command-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Perintah sistem operasi dijalankan langsung memakai masukan yang berpotensi berasal dari luar tanpa penyaringan.
+    metadata:
+      category: backend_api
+      cwe: CWE-78
+      owasp: OWASP-A03
+      impact: Orang luar berisiko menjalankan perintah berbahaya langsung di server Anda.
+      remediation: Hindari exec atau execSync dengan teks dinamis; gunakan execFile atau spawn dengan daftar argumen terpisah yang sudah divalidasi.
+    pattern-either:
+      - pattern: exec(`... ${$INPUT} ...`, ...)
+      - pattern: execSync(`... ${$INPUT} ...`, ...)
+      - pattern: exec("..." + $INPUT + "...", ...)
+      - pattern: execSync("..." + $INPUT + "...", ...)
+
+  - id: aisg-py-command-injection
+    languages: [python]
+    severity: ERROR
+    message: Perintah shell dijalankan langsung dengan shell aktif atau penggabungan teks dinamis.
+    metadata:
+      category: backend_api
+      cwe: CWE-78
+      owasp: OWASP-A03
+      impact: Penyerang dapat mengambil alih server melalui perintah sistem.
+      remediation: Gunakan subprocess.run dengan daftar argumen tanpa shell=True.
+    pattern-either:
+      - pattern: os.system(...)
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+
+  - id: aisg-js-ssrf-request-url
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Server mengambil alamat tujuan langsung dari masukan permintaan pengguna tanpa membatasi daftar alamat yang diizinkan.
+    metadata:
+      category: web
+      cwe: CWE-918
+      owasp: OWASP-A10
+      impact: Penyerang dapat memaksa server menembak layanan internal atau mencuri metadata rahasia server.
+      remediation: Batasi alamat tujuan hanya ke daftar domain yang diizinkan dan tolak alamat jaringan pribadi atau lokal.
+    pattern-either:
+      - pattern: fetch($REQ.body.$FIELD, ...)
+      - pattern: fetch($REQ.query.$FIELD, ...)
+      - pattern: axios.get($REQ.body.$FIELD, ...)
+      - pattern: axios.get($REQ.query.$FIELD, ...)
+
+  - id: aisg-js-path-traversal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Server membuka atau mengirim file memakai jalur langsung dari permintaan pengguna tanpa memastikan file tetap berada di dalam folder aman.
+    metadata:
+      category: backend_api
+      cwe: CWE-22
+      owasp: OWASP-A01
+      impact: Penyerang dapat membaca file sensitif di server dengan menaikkan jalur folder.
+      remediation: Gunakan nama file yang aman, terapkan path.basename atau periksa agar jalur hasil resolve tetap diawali folder tujuan yang sah.
+    pattern-either:
+      - pattern: fs.readFile($REQ.params.$P, ...)
+      - pattern: fs.readFileSync($REQ.params.$P, ...)
+      - pattern: fs.readFile($REQ.query.$P, ...)
+      - pattern: fs.readFileSync($REQ.query.$P, ...)
+      - pattern: $RES.sendFile($REQ.params.$P, ...)
+      - pattern: $RES.sendFile($REQ.query.$P, ...)
+
+  - id: aisg-js-cors-wildcard-credentials
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Pengaturan CORS membuka akses untuk semua situs sekaligus mengizinkan pengiriman cookie atau kredensial masuk.
+    metadata:
+      category: web
+      cwe: CWE-942
+      owasp: OWASP-A05
+      impact: Situs luar berbahaya dapat melakukan permintaan atas nama pengguna yang sedang login.
+      remediation: Tetapkan daftar domain asal yang sah secara eksplisit, jangan memakai tanda bintang bersama credentials true.
+    pattern: |
+      cors({
+        ...,
+        origin: "*",
+        ...,
+        credentials: true,
+        ...
+      })

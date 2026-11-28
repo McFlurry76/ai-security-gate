@@ -1,0 +1,130 @@
+rules:
+  - id: aisg-js-webhook-unverified-status
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Jalur penerima pesan balik pembayaran langsung membaca status lunas dari badan permintaan tanpa memverifikasi tanda tangan kriptografis terlebih dahulu.
+    metadata:
+      category: ecommerce
+      cwe: CWE-345
+      owasp: OWASP-A08
+      impact: Siapa pun yang mengetahui alamat webhook dapat memalsukan pemberitahuan pembayaran lunas tanpa membayar.
+      remediation: Verifikasi tanda tangan kriptografis pada badan permintaan mentah (raw body) sebelum mengubah status pesanan menjadi lunas.
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              $APP.post($PATH, ($REQ, $RES) => { ... })
+          - pattern-inside: |
+              $APP.post($PATH, async ($REQ, $RES) => { ... })
+          - pattern-inside: |
+              $APP.post($PATH, ($REQ, $RES, $NEXT) => { ... })
+          - pattern-inside: |
+              $APP.post($PATH, async ($REQ, $RES, $NEXT) => { ... })
+      - pattern-either:
+          - pattern: $REQ.body.payment_status
+          - pattern: $REQ.body.transaction_status
+          - pattern: $REQ.body.paid
+      - pattern-not-inside: |
+          ($REQ, $RES) => {
+            ...
+            <... createHmac(...) ...>
+            ...
+          }
+      - pattern-not-inside: |
+          async ($REQ, $RES) => {
+            ...
+            <... createHmac(...) ...>
+            ...
+          }
+      - pattern-not-inside: |
+          ($REQ, $RES) => {
+            ...
+            <... constructEvent(...) ...>
+            ...
+          }
+      - pattern-not-inside: |
+          async ($REQ, $RES) => {
+            ...
+            <... constructEvent(...) ...>
+            ...
+          }
+      - pattern-not-inside: |
+          ($REQ, $RES) => {
+            ...
+            <... timingSafeEqual(...) ...>
+            ...
+          }
+      - pattern-not-inside: |
+          async ($REQ, $RES) => {
+            ...
+            <... timingSafeEqual(...) ...>
+            ...
+          }
+
+  - id: aisg-js-sessionstorage-token
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Token masuk atau kredensial sesi disimpan di sessionStorage browser sehingga tetap dapat diambil oleh skrip berbahaya jika ada celah XSS.
+    metadata:
+      category: frontend
+      cwe: CWE-922
+      owasp: OWASP-A04
+      impact: Bila ada satu celah skrip di halaman web, token autentikasi dapat dicuri langsung oleh penyerang.
+      remediation: Simpan token autentikasi di cookie yang diatur oleh server dengan tanda HttpOnly, Secure, dan SameSite.
+    pattern-either:
+      - pattern: sessionStorage.setItem("token", ...)
+      - pattern: sessionStorage.setItem("accessToken", ...)
+      - pattern: sessionStorage.setItem("refreshToken", ...)
+      - pattern: sessionStorage.setItem("jwt", ...)
+      - pattern: sessionStorage.setItem("auth_token", ...)
+      - pattern: sessionStorage.setItem("id_token", ...)
+
+  - id: aisg-js-cookie-insecure-flags
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Pengaturan cookie menonaktifkan tanda Secure atau membuka SameSite none secara tidak aman.
+    metadata:
+      category: web
+      cwe: CWE-614
+      owasp: OWASP-A05
+      impact: Cookie sesi berisiko disadap melalui jaringan non-terenkripsi atau disalahgunakan lintas situs.
+      remediation: Aktifkan secure true pada cookie produksi dan gunakan sameSite lax atau strict kecuali benar-benar butuh none dengan HTTPS.
+    pattern-either:
+      - pattern: '$RES.cookie($NAME, $VAL, { ..., secure: false, ... })'
+      - pattern: '{ ..., sameSite: "none", secure: false, ... }'
+
+  - id: aisg-frontend-public-env-secret
+    languages: [generic]
+    paths:
+      include:
+        - "*.env*"
+        - "*.js"
+        - "*.jsx"
+        - "*.ts"
+        - "*.tsx"
+    severity: ERROR
+    message: Variabel rahasia server memakai awalan publik frontend sehingga nilainya akan ikut terunduh dan terbaca di browser pengguna.
+    metadata:
+      category: frontend
+      cwe: CWE-200
+      owasp: OWASP-A02
+      impact: Semua pengunjung website dapat membuka kode browser untuk melihat kunci rahasia atau koneksi database Anda.
+      remediation: Hapus awalan publik (NEXT_PUBLIC_, VITE_, REACT_APP_, EXPO_PUBLIC_) dan pindahkan pemakaiannya ke kode server murni.
+    pattern-regex: \b(NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC)_[A-Z0-9_]*(SECRET|PRIVATE_KEY|SERVICE_ROLE|DATABASE_URL|WEBHOOK_SECRET|API_SECRET|ADMIN_KEY)\b
+
+  - id: aisg-js-race-condition-balance-check
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Pemeriksaan saldo atau stok dipisahkan dari pembaruan data melalui operasi tunggu (await) tanpa kunci transaksi database sehingga rawan dipakai ganda bersamaan.
+    metadata:
+      category: ecommerce
+      cwe: CWE-362
+      owasp: OWASP-A04
+      impact: Penyerang dapat mengirim banyak permintaan paralel dalam milidetik yang sama untuk membelanjakan saldo atau kupon berulang kali.
+      remediation: Gunakan pembaruan atomik di database dengan syarat saldo/stok mencukupi atau bungkus di dalam transaksi dengan penguncian baris.
+    pattern: |
+      if ($REC.$FIELD >= $AMOUNT) {
+        ...
+        await $FN(...);
+        ...
+        $REC.$FIELD -= $AMOUNT;
+      }

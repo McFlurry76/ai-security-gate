@@ -1,0 +1,6 @@
+{
+  "approved_by": "Pemilik Proyek",
+  "staging_hosts": [
+    "staging.contoh.internal"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "toko-uji",
+  "version": "1.0.0",
+  "description": "Proyek toko online tiruan khusus untuk mengetes AiSG (bukan aplikasi sungguhan).",
+  "private": true,
+  "dependencies": {
+    "express": "4.18.2",
+    "lodash": "4.17.15"
+  }
+}

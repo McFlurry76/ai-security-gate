@@ -1,0 +1,10 @@
+# Daftar abai aman untuk proyek yang memakai AiSG
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+.aisg-tmp*
+.aisg-reports/

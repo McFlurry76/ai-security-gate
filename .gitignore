@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+.aisg/
+tmp/
+RENCANA-PENGERJAAN.md
+PENGERJAAN-TAHAP-*.md
+docs/tahap-1/

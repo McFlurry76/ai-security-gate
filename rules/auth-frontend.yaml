@@ -1,0 +1,103 @@
+rules:
+  - id: aisg-js-xss-unsafe-dom
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Konten dimasukkan langsung ke tampilan halaman web tanpa penyaringan skrip sehingga rawan penyisipan skrip berbahaya.
+    metadata:
+      category: frontend
+      cwe: CWE-79
+      owasp: OWASP-A03
+      impact: Penyerang dapat mencuri sesi masuk atau melakukan tindakan atas nama pengguna di browser.
+      remediation: Gunakan textContent atau rendering standar kerangka kerja tanpa HTML mentah; jika wajib HTML, bersihkan dulu dengan pembersih tepercaya.
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: document.write($VAL)
+      - pattern: '<$TAG dangerouslySetInnerHTML={{ __html: $VAL }} />'
+      - pattern: '<$TAG dangerouslySetInnerHTML={{ __html: $VAL }}>...</$TAG>'
+
+  - id: aisg-js-eval-dynamic-code
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Kode teks dijalankan dinamis memakai eval atau Function sehingga berisiko mengeksekusi masukan berbahaya.
+    metadata:
+      category: frontend
+      cwe: CWE-95
+      owasp: OWASP-A03
+      impact: Skrip berbahaya dapat berjalan penuh di server maupun browser pengguna.
+      remediation: Hapus penggunaan eval atau Function dinamis dan ganti dengan logika terstruktur atau pengurai data yang aman seperti JSON.parse.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: aisg-js-hardcoded-jwt-secret
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Kunci penanda token masuk JWT memakai teks cadangan yang tertulis langsung di kode sumber.
+    metadata:
+      category: backend_api
+      cwe: CWE-798
+      owasp: OWASP-A07
+      impact: Siapa pun yang membaca kode dapat memalsukan token masuk dan menyamar sebagai pengguna mana pun termasuk admin.
+      remediation: Wajib ambil kunci penanda JWT dari variabel lingkungan server tanpa nilai cadangan tetap di kode.
+    pattern-either:
+      - pattern: jwt.sign($PAYLOAD, $ENV || "...", ...)
+      - pattern: jwt.verify($TOKEN, $ENV || "...", ...)
+      - pattern: jwt.sign($PAYLOAD, "...", ...)
+
+  - id: aisg-js-jwt-alg-none
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Verifikasi token masuk JWT menerima algoritma none atau tidak membatasi algoritma penandatanganan.
+    metadata:
+      category: backend_api
+      cwe: CWE-347
+      owasp: OWASP-A07
+      impact: Penyerang dapat melewati pemeriksaan token dengan mengirim token tanpa tanda tangan.
+      remediation: Tetapkan algoritma yang sah secara eksplisit pada opsi jwt.verify, misalnya algorithms ["HS256"].
+    pattern-either:
+      - pattern: jwt.decode($TOKEN)
+      - pattern: |
+          jwt.verify($TOKEN, $KEY, { ..., algorithms: [..., "none", ...], ... })
+
+  - id: aisg-js-weak-password-hash
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Algoritma hash lemah (MD5 atau SHA-1) dipakai untuk mengolah data sensitif atau kata sandi.
+    metadata:
+      category: backend_api
+      cwe: CWE-328
+      owasp: OWASP-A02
+      impact: Kata sandi pengguna mudah ditebak atau dipecahkan jika database bocor.
+      remediation: Gunakan bcrypt, scrypt, atau argon2 khusus untuk kata sandi pengguna.
+    pattern-either:
+      - pattern: crypto.createHash("md5")
+      - pattern: crypto.createHash("sha1")
+
+  - id: aisg-js-localstorage-token
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Token atau data kredensial masuk disimpan di localStorage browser yang dapat dibaca skrip pihak ketiga atau celah XSS.
+    metadata:
+      category: frontend
+      cwe: CWE-922
+      owasp: OWASP-A04
+      impact: Jika ada satu celah skrip di halaman web, token sesi pengguna langsung dicuri.
+      remediation: Simpan token sesi di cookie server dengan pengaturan HttpOnly, Secure, dan SameSite.
+    pattern-either:
+      - pattern: localStorage.setItem("token", ...)
+      - pattern: localStorage.setItem("accessToken", ...)
+      - pattern: localStorage.setItem("jwt", ...)
+      - pattern: localStorage.setItem("auth_token", ...)
+
+  - id: aisg-js-insecure-cookie-httponly-false
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Cookie diatur dengan httpOnly bernilai false sehingga dapat dibaca langsung dari skrip browser.
+    metadata:
+      category: web
+      cwe: CWE-1004
+      owasp: OWASP-A05
+      impact: Cookie sesi menjadi rentan dicuri jika terjadi celah penyisipan skrip.
+      remediation: Setel httpOnly true pada seluruh cookie sesi atau autentikasi.
+    pattern: |
+      $RES.cookie($NAME, $VAL, { ..., httpOnly: false, ... })

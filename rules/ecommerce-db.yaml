@@ -1,0 +1,55 @@
+rules:
+  - id: aisg-js-client-trusted-payment-amount
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Nominal harga, total tagihan, atau diskon diambil langsung dari kiriman browser atau permintaan pengguna saat transaksi.
+    metadata:
+      category: ecommerce
+      cwe: CWE-602
+      owasp: OWASP-A04
+      impact: Pembeli dapat mengubah harga barang atau total tagihan menjadi sangat kecil atau bernilai nol sebelum membayar.
+      remediation: Hitung ulang harga satuan, diskon, ongkos kirim, dan total tagihan di server berdasarkan data produk di database.
+    pattern-either:
+      - pattern: $REQ.body.total
+      - pattern: $REQ.body.totalAmount
+      - pattern: $REQ.body.price
+      - pattern: $REQ.body.amount
+      - pattern: $REQ.body.discount
+      - pattern: const { ..., total, ... } = $REQ.body
+      - pattern: const { ..., totalAmount, ... } = $REQ.body
+      - pattern: const { ..., price, ... } = $REQ.body
+      - pattern: const { ..., amount, ... } = $REQ.body
+      - pattern: const { ..., discount, ... } = $REQ.body
+
+  - id: aisg-js-unsafe-orm-raw-sql
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Pemanggilan query mentah ORM yang berisiko memicu penyusupan perintah database jika menerima masukan luar.
+    metadata:
+      category: database
+      cwe: CWE-89
+      owasp: OWASP-A03
+      impact: Penyerang dapat menyelipkan perintah SQL berbahaya melalui query mentah tersebut.
+      remediation: Gunakan method query berparameter yang aman (seperti $queryRaw dengan template bertag Prisma) dan hindari penyusunan teks mentah.
+    pattern-either:
+      - pattern: $PRISMA.$queryRawUnsafe(...)
+      - pattern: $PRISMA.$executeRawUnsafe(...)
+      - pattern: sequelize.literal(...)
+      - pattern: knex.raw(...)
+
+  - id: aisg-js-hardcoded-secret-fallback
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Variabel rahasia memakai nilai teks cadangan langsung di dalam kode sumber.
+    metadata:
+      category: secrets
+      cwe: CWE-798
+      owasp: OWASP-A07
+      impact: Jika variabel lingkungan lupa diisi saat tayang, aplikasi berjalan memakai kunci bawaan yang diketahui umum dari kode.
+      remediation: Hapus nilai cadangan dan wajibkan aplikasi berhenti jika variabel rahasia belum diatur di server.
+    pattern-either:
+      - pattern: process.env.JWT_SECRET || "..."
+      - pattern: process.env.STRIPE_SECRET_KEY || "..."
+      - pattern: process.env.WEBHOOK_SECRET || "..."
+      - pattern: process.env.API_SECRET || "..."
+      - pattern: process.env.DB_PASSWORD || "..."
