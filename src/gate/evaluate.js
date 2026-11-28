@@ -15,7 +15,11 @@ export function evaluateGate({ targetDir, findings, toolsStatus, today = null, r
   const blockReasons = [];
 
   for (const [tool, status] of Object.entries(toolsStatus || {})) {
-    if (OPTIONAL_TOOLS.has(tool) && status === "not_installed" && !(tool === "zap" && requireZap)) {
+    if (
+      OPTIONAL_TOOLS.has(tool) &&
+      (status === "not_installed" || (tool === "osv-scanner" && status === "skipped_offline")) &&
+      !(tool === "zap" && requireZap)
+    ) {
       continue;
     }
     if (status !== "passed") {

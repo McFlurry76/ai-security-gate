@@ -127,8 +127,10 @@ export async function verifyFixesAndRetest({
     });
 
     const toolsStatus = { ...suite.toolsStatus };
+    const toolsErrors = { ...(suite.toolsErrors || {}) };
     if (zapRes) {
       toolsStatus.zap = zapRes.status;
+      if (zapRes.error) toolsErrors.zap = zapRes.error;
     }
 
     const freshMachineFindings = normalizeAllFindings({
@@ -253,7 +255,7 @@ export async function verifyFixesAndRetest({
       targetDir: absTarget,
       profile,
       toolsStatus,
-      gateResult: { ...gateResult, remediation_summary: remediationTrail },
+      gateResult: { ...gateResult, tools_errors: toolsErrors, remediation_summary: remediationTrail },
       outDir,
       now
     });
@@ -263,6 +265,7 @@ export async function verifyFixesAndRetest({
       block_reasons: gateResult.block_reasons,
       counts: gateResult.counts,
       tools_status: toolsStatus,
+      ...(Object.keys(toolsErrors).length > 0 ? { tools_errors: toolsErrors } : {}),
       verified_fixed: verifiedFixedHistory,
       unproven_or_remaining: recheckedItems,
       anti_regression: antiRegression,

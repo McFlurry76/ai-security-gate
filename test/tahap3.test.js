@@ -229,8 +229,9 @@ test("runZapScanner blocks public URLs immediately and runs dual quick/full mode
   }
 });
 
-test("OSV-Scanner stays optional when missing and deduplicates overlapping CVEs with Trivy", async () => {
+test("OSV-Scanner stays optional when missing or offline, works across Windows drives, excludes ignored dirs, and deduplicates with Trivy", async () => {
   const tmp = makeTempDir("aisg-osv-");
+  const fakeIgnoredRepo = makeTempDir("aisg-osv-ignore-");
   try {
     const missingRes = await runOsvScanner({
       binaryPath: null,
@@ -239,7 +240,7 @@ test("OSV-Scanner stays optional when missing and deduplicates overlapping CVEs 
     });
     assert.equal(missingRes.status, "not_installed");
 
-    const gate = evaluateGate({
+    const gateMissing = evaluateGate({
       targetDir: tmp,
       findings: [],
       toolsStatus: {
@@ -249,7 +250,65 @@ test("OSV-Scanner stays optional when missing and deduplicates overlapping CVEs 
         "osv-scanner": "not_installed"
       }
     });
-    assert.equal(gate.gate_status, "PASSED");
+    assert.equal(gateMissing.gate_status, "PASSED");
+
+    const gateOffline = evaluateGate({
+      targetDir: tmp,
+      findings: [],
+      toolsStatus: {
+        opengrep: "passed",
+        gitleaks: "passed",
+        trivy: "passed",
+        "osv-scanner": "skipped_offline"
+      }
+    });
+    assert.equal(gateOffline.gate_status, "PASSED");
+
+    const toolCheck = checkTools({ optionalToolIds: ["osv-scanner"], skipVersionProbe: true });
+    if (toolCheck.optionalTools?.["osv-scanner"]?.installed) {
+      const osvBin = toolCheck.optionalTools["osv-scanner"].path;
+
+      // Cross-drive/temp-cwd scan of FIXTURE_DIR must never fail with exit 127 path error.
+      const realFixtureScan = await runOsvScanner({
+        binaryPath: osvBin,
+        targetDir: FIXTURE_DIR,
+        tempDir: tmp
+      });
+      assert.ok(
+        realFixtureScan.status === "passed" || realFixtureScan.status === "skipped_offline",
+        `Unexpected OSV-Scanner status: ${realFixtureScan.status} (${realFixtureScan.error || ""})`
+      );
+      if (realFixtureScan.status === "passed") {
+        assert.ok(realFixtureScan.rawResults.length >= 1);
+      }
+
+      // Files inside ignored directories like node_modules must be excluded cleanly without path errors.
+      fs.mkdirSync(path.join(fakeIgnoredRepo, "node_modules", "ignored-pkg"), { recursive: true });
+      fs.writeFileSync(
+        path.join(fakeIgnoredRepo, "node_modules", "ignored-pkg", "package-lock.json"),
+        JSON.stringify({
+          name: "ignored-pkg",
+          version: "1.0.0",
+          lockfileVersion: 3,
+          packages: {
+            "": { name: "ignored-pkg", version: "1.0.0" },
+            "node_modules/lodash": { version: "4.17.15" }
+          }
+        })
+      );
+      const ignoreTemp = makeTempDir("aisg-osv-ig-out-");
+      try {
+        const ignoreRes = await runOsvScanner({
+          binaryPath: osvBin,
+          targetDir: fakeIgnoredRepo,
+          tempDir: ignoreTemp
+        });
+        assert.equal(ignoreRes.status, "passed");
+        assert.equal(ignoreRes.rawResults.length, 0);
+      } finally {
+        fs.rmSync(ignoreTemp, { recursive: true, force: true });
+      }
+    }
 
     const trivyMock = {
       rawResults: [
@@ -313,6 +372,7 @@ test("OSV-Scanner stays optional when missing and deduplicates overlapping CVEs 
     assert.deepEqual(osvOnly.source_tools, ["osv-scanner"]);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(fakeIgnoredRepo, { recursive: true, force: true });
   }
 });
 

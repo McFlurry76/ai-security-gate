@@ -194,6 +194,7 @@ async function handleScan(positionals, flags) {
     });
 
     const toolsStatus = suite.toolsStatus;
+    const toolsErrors = suite.toolsErrors || {};
 
     const findings = normalizeAllFindings({
       targetDir,
@@ -210,6 +211,7 @@ async function handleScan(positionals, flags) {
       toolsStatus,
       today: typeof flags.date === "string" ? flags.date : null
     });
+    gateResult.tools_errors = toolsErrors;
 
     const written = writeAuditReports({
       targetDir,
@@ -231,6 +233,7 @@ async function handleScan(positionals, flags) {
             block_reasons: gateResult.block_reasons,
             counts: gateResult.counts,
             tools_status: toolsStatus,
+            ...(Object.keys(toolsErrors).length > 0 ? { tools_errors: toolsErrors } : {}),
             findings_json: written.findingsJsonPath,
             report_md: written.reportMdPath
           },
@@ -245,6 +248,9 @@ async function handleScan(positionals, flags) {
         for (const r of gateResult.block_reasons) {
           console.log(`- Reason: ${r}`);
         }
+      }
+      for (const [toolName, errMsg] of Object.entries(toolsErrors)) {
+        console.log(`- Tool Note (${toolName}): ${errMsg}`);
       }
       console.log(`JSON Findings: ${written.findingsJsonPath}`);
       console.log(`Human Report (4 Blocks): ${written.reportMdPath}`);

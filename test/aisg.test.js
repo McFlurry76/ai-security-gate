@@ -417,6 +417,7 @@ test("installed Opengrep validates all custom rules cleanly and catches fixture 
     assert.equal(reportData.tools_status.opengrep, "passed");
     assert.equal(reportData.tools_status.gitleaks, "passed");
     assert.equal(reportData.tools_status.trivy, "passed");
+    assert.ok(["passed", "skipped_offline", "not_installed"].includes(reportData.tools_status["osv-scanner"]));
     assert.ok(reportData.findings.some((f) => f.source_tools.includes("opengrep")));
     assert.ok(reportData.findings.some((f) => f.source_tools.includes("gitleaks")));
     assert.ok(reportData.findings.some((f) => f.source_tools.includes("trivy")));

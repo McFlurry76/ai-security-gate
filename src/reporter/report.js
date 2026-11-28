@@ -17,6 +17,7 @@ const TOOL_STATUS_LABEL = {
   failed: "Failed to run",
   missing: "Not installed",
   not_installed: "Not installed (optional)",
+  skipped_offline: "Skipped (OSV database unreachable offline)",
   blocked_by_guardrail: "Blocked by public URL guardrail"
 };
 
@@ -62,7 +63,8 @@ function renderMarkdownReport({ projectName, runId, dateDisplay, profile, gateRe
   lines.push(`- **Gate Status:** **${gateText}**${reasonText}`);
   lines.push("- **Security Scanner Readiness:**");
   for (const [tool, status] of Object.entries(gateResult.tools_status || {})) {
-    lines.push(`  - ${tool}: ${TOOL_STATUS_LABEL[status] || status}`);
+    const errNote = gateResult.tools_errors?.[tool] ? ` (${gateResult.tools_errors[tool]})` : "";
+    lines.push(`  - ${tool}: ${TOOL_STATUS_LABEL[status] || status}${errNote}`);
   }
   lines.push("");
   lines.push("| Severity | Confirmed (Must Fix) | Needs Review (Unconfirmed) | Waived Temporarily (Exceptions) |");
@@ -274,6 +276,9 @@ export function writeAuditReports({
     block_reasons: gateResult.block_reasons,
     profile,
     tools_status: toolsStatus,
+    ...(gateResult.tools_errors && Object.keys(gateResult.tools_errors).length > 0
+      ? { tools_errors: gateResult.tools_errors }
+      : {}),
     counts: gateResult.counts,
     exceptions: gateResult.exceptions,
     remediation_summary: gateResult.remediation_summary || null,

@@ -52,12 +52,25 @@ export async function runStaticSecuritySuite({
     "osv-scanner": osvRes.status
   };
 
+  const toolsErrors = {};
+  for (const [name, res] of [
+    [sastEngine, sastRes],
+    ["gitleaks", gitleaksRes],
+    ["trivy", trivyRes],
+    ["osv-scanner", osvRes]
+  ]) {
+    if (res?.error) {
+      toolsErrors[name] = res.error;
+    }
+  }
+
   return {
     sastEngine,
     sastRes,
     gitleaksRes,
     trivyRes,
     osvRes,
-    toolsStatus
+    toolsStatus,
+    toolsErrors
   };
 }

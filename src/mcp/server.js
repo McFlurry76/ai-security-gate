@@ -198,6 +198,7 @@ export async function callMcpTool(name, args = {}) {
       });
 
       const toolsStatus = suite.toolsStatus;
+      const toolsErrors = suite.toolsErrors || {};
 
       const findings = normalizeAllFindings({
         targetDir,
@@ -209,6 +210,8 @@ export async function callMcpTool(name, args = {}) {
       });
 
       const gateResult = evaluateGate({ targetDir, findings, toolsStatus });
+      gateResult.tools_errors = toolsErrors;
+
       const written = writeAuditReports({
         targetDir,
         profile,
@@ -222,6 +225,7 @@ export async function callMcpTool(name, args = {}) {
         block_reasons: gateResult.block_reasons,
         counts: gateResult.counts,
         tools_status: toolsStatus,
+        ...(Object.keys(toolsErrors).length > 0 ? { tools_errors: toolsErrors } : {}),
         findings_json: written.findingsJsonPath,
         report_md: written.reportMdPath
       };
