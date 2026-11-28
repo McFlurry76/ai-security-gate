@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { IGNORED_DIRS } from "../detector/detect-project.js";
+import { getIgnoredDirsForTarget } from "../detector/detect-project.js";
 import { runScannerProcess } from "./runner.js";
 
 function buildOsvArgs({ outFile, absTarget, offline = false }) {
@@ -15,7 +15,7 @@ function buildOsvArgs({ outFile, absTarget, offline = false }) {
   ];
 
   // Prefix with g: glob so osv-scanner does not reject exclusions when cwd differs from scan root drive.
-  for (const dir of IGNORED_DIRS) {
+  for (const dir of getIgnoredDirsForTarget(absTarget)) {
     args.push("--x-exclude", `g:${dir}/**`);
     args.push("--x-exclude", `g:**/${dir}/**`);
   }

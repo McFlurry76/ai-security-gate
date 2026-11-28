@@ -69,11 +69,11 @@ Raw secret keys are automatically redacted so sharing a report never exposes rea
 Open `REPORT.md` from top to bottom:
 
 1. **Block 1 (Status Summary):**
-   - **PASSED:** No confirmed Critical or High findings remain open.
-   - **BLOCKED:** One or more confirmed Critical or High flaws remain open, or a mandatory scanner failed. Fix issues before launching.
+   - **PASSED:** No confirmed or unverified Critical or High findings remain open.
+   - **BLOCKED:** Confirmed or unverified Critical/High flaws remain open, or a mandatory scanner failed. Fix or verify issues before launching.
 2. **Block 2 (Must Fix):** Proven vulnerabilities backed by scanner evidence or AI Verifier checks, along with clear remediation guidance.
-3. **Block 3 (Needs Review):** Suspected risks that need manual verification or live testing before deciding.
-4. **Block 4 (Exceptions & History):** Temporary exceptions (with expiration dates), past audit history, and anti-regression re-test logs.
+3. **Block 3 (Needs Review):** Unverified items waiting for confirmation or live testing. Critical and High items here still block the gate until proven safe or fixed.
+4. **Block 4 (Exceptions & History):** Temporary exceptions (maximum 30 days, with expiration dates), past audit history, and anti-regression re-test logs.
 
 ---
 
@@ -91,9 +91,9 @@ node src/cli.js verify-fix "/path/to/your-project"
 
 ## 6. Time-Bound Temporary Waivers
 
-If a finding cannot be fixed right away for an urgent business reason, add `.aisg-exceptions.json` in your project root (see `templates/exceptions/.aisg-exceptions.example.json`) with four required fields: finding ID or fingerprint, reason, approver name, and expiration date (`YYYY-MM-DD`).
+If a finding cannot be fixed right away for an urgent business reason, add `.aisg-exceptions.json` in your project root (see `templates/exceptions/.aisg-exceptions.example.json`) with four required fields: finding ID or fingerprint, reason, approver name, and expiration date (`YYYY-MM-DD`, at most **30 days** ahead).
 
-Once `expires_at` passes, AiSG **automatically revokes the waiver** and blocks the gate again.
+Any waiver longer than 30 days or past `expires_at` is **automatically rejected** and blocks the gate again. Also copy `templates/github-actions/CODEOWNERS.example` into `.github/CODEOWNERS` so team members cannot add waivers in Pull Requests without owner approval.
 
 ---
 

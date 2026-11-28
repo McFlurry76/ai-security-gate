@@ -117,7 +117,7 @@ function renderMarkdownReport({ projectName, runId, dateDisplay, profile, gateRe
     lines.push("No additional unconfirmed findings require manual review.");
     lines.push("");
   } else {
-    lines.push("The items below could not be confirmed with certainty yet and require follow-up review.");
+    lines.push("The items below could not be confirmed with certainty yet and require follow-up review. Critical or High items in this list also keep the gate BLOCKED until verified or dismissed.");
     lines.push("");
     needsValidation.forEach((f, idx) => {
       lines.push(`### ${idx + 1}. [NEEDS REVIEW | ${SEVERITY_LABEL[f.severity]}] ${f.title} (\`${f.finding_id}\`)`);

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { IGNORED_DIRS } from "../detector/detect-project.js";
+import { getIgnoredDirsForTarget } from "../detector/detect-project.js";
 import { runScannerProcess } from "./runner.js";
 
 export async function runTrivyScanner({
@@ -22,7 +22,7 @@ export async function runTrivyScanner({
     "--quiet"
   ];
 
-  for (const dir of IGNORED_DIRS) {
+  for (const dir of getIgnoredDirsForTarget(absTarget)) {
     args.push("--skip-dirs", dir);
   }
 

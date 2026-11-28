@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { IGNORED_DIRS } from "../detector/detect-project.js";
+import { getIgnoredDirsForTarget } from "../detector/detect-project.js";
 import { runScannerProcess } from "./runner.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,7 +29,7 @@ export async function runSastScanner({
     args.push("--config", extraRulesDir);
   }
 
-  for (const dir of IGNORED_DIRS) {
+  for (const dir of getIgnoredDirsForTarget(targetDir)) {
     args.push("--exclude", dir);
   }
 

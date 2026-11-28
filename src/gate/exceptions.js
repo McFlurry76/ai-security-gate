@@ -3,6 +3,7 @@ import path from "node:path";
 import { readTextSafe } from "../utils/fs-safe.js";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_EXCEPTION_DAYS = 30;
 
 function isValidCalendarDate(dateStr) {
   if (!ISO_DATE_RE.test(dateStr)) return false;
@@ -24,6 +25,7 @@ export function getTodayIsoDate(now = new Date()) {
 
 export function loadExceptions(targetDir, options = {}) {
   const today = options.today || getTodayIsoDate();
+  const maxDays = Number.isFinite(options.maxDays) ? options.maxDays : MAX_EXCEPTION_DAYS;
   const filePath = path.join(path.resolve(targetDir), ".aisg-exceptions.json");
   if (!fs.existsSync(filePath)) {
     return { exists: false, active: [], expired: [], invalid: [] };
@@ -81,6 +83,14 @@ export function loadExceptions(targetDir, options = {}) {
         reason,
         approved_by: approvedBy,
         expires_at: expiresAt
+      });
+      continue;
+    }
+
+    if (daysLeft > maxDays) {
+      invalid.push({
+        entry: item,
+        reason: `Exception '${idOrPrint}' expires in ${daysLeft} days (${expiresAt}), exceeding the maximum ${maxDays}-day limit.`
       });
       continue;
     }

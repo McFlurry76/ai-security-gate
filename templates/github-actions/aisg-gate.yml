@@ -17,6 +17,22 @@ jobs:
     steps:
       - name: Checkout target repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Warn reviewers if security control files changed in Pull Request
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          CHANGED=$(git diff --name-only "$BASE_SHA" HEAD || true)
+          if echo "$CHANGED" | grep -qE '^\.(aisg-exceptions\.json|aisg-live\.json)$|^\.github/(workflows/aisg-gate\.yml|CODEOWNERS)$'; then
+            {
+              echo "> [!WARNING]"
+              echo "> **Security Control File Modified:** This Pull Request modifies `.aisg-exceptions.json`, `.aisg-live.json`, or gate workflow files. Security owner approval is required before merging."
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

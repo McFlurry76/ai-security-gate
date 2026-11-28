@@ -66,7 +66,7 @@ AiSG ships a zero-dependency stdio MCP server (`src/mcp/server.js`) registered v
 
 ## GitHub Actions Pull Request Gate
 
-Copy [templates/github-actions/aisg-gate.yml](templates/github-actions/aisg-gate.yml) (or run `node src/cli.js init-ci "<project>"`) to automatically fail Pull Requests whenever open Critical or High findings lack an active time-bound exception. The workflow uses pinned open-source scanner versions (`Opengrep v2.1.0`, `Gitleaks v8.30.1`, `Trivy v0.76.2`) verified with SHA-256 checksums, and works either with a bundled `.aisg/` folder or by checking out the pinned `McFlurry76/ai-security-gate` release automatically.
+Copy [templates/github-actions/aisg-gate.yml](templates/github-actions/aisg-gate.yml) (or run `node src/cli.js init-ci "<project>"`) to automatically fail Pull Requests whenever open or unverified Critical/High findings lack a valid time-bound exception. The workflow uses pinned open-source scanner versions (`Opengrep v2.1.0`, `Gitleaks v8.30.1`, `Trivy v0.76.2`) verified with SHA-256 checksums, supports a bundled `.aisg/` folder or checks out the pinned `McFlurry76/ai-security-gate` release automatically, and warns reviewers whenever `.aisg-exceptions.json` or workflow files change in a Pull Request. Protect `.aisg-exceptions.json` and workflow files using [templates/github-actions/CODEOWNERS.example](templates/github-actions/CODEOWNERS.example).
 
 ## Where Reports Are Stored
 
@@ -74,5 +74,5 @@ Reports (`findings.json`, 4-block `REPORT.md`, and `history.json`) are stored ou
 
 ## Temporary Exceptions & License
 
-- To temporarily waive an urgent finding with an expiration date, copy [templates/exceptions/.aisg-exceptions.example.json](templates/exceptions/.aisg-exceptions.example.json) to `.aisg-exceptions.json` in your project root. Expired waivers automatically revoke themselves and re-block the gate.
+- To temporarily waive an urgent finding for up to 30 days, copy [templates/exceptions/.aisg-exceptions.example.json](templates/exceptions/.aisg-exceptions.example.json) to `.aisg-exceptions.json` in your project root. Waivers exceeding 30 days or past their expiration date are rejected and re-block the gate automatically.
 - AiSG is open source under the MIT License ([LICENSE](LICENSE)).

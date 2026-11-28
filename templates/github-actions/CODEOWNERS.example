@@ -1,0 +1,7 @@
+# Copy this file to .github/CODEOWNERS in your repository (replacing @your-security-owner)
+# so Pull Requests cannot weaken AiSG gates or add temporary exceptions without owner approval.
+
+/.aisg-exceptions.json @your-security-owner
+/.aisg-live.json @your-security-owner
+/.github/workflows/aisg-gate.yml @your-security-owner
+/.github/CODEOWNERS @your-security-owner

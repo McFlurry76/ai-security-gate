@@ -84,7 +84,7 @@ Write finalized AI findings to a temporary OS temp file (never inside `<TARGET_D
 node "<AISG_DIR>/src/cli.js" scan "<TARGET_DIR>" --ai-findings "<TMP_AI_FINDINGS_JSON>" --json
 ```
 
-AiSG merges Opengrep, Gitleaks, Trivy, OSV-Scanner, and AI findings, redacts raw secrets, checks `.aisg-exceptions.json`, evaluates `PASSED` or `BLOCKED`, and writes `findings.json` plus 4-block `REPORT.md` to `~/.aisg/reports/<project-name>/`.
+AiSG merges Opengrep, Gitleaks, Trivy, OSV-Scanner, and AI findings, redacts raw secrets, enforces `.aisg-exceptions.json` (max 30-day expiry limit), keeps Critical/High `needs_validation` findings blocking until verified or dismissed, evaluates `PASSED` or `BLOCKED`, and writes `findings.json` plus 4-block `REPORT.md` to `~/.aisg/reports/<project-name>/`.
 
 ### Step 6: Present Results to the User
 Read the generated `REPORT.md` and present its 4-block summary clearly:

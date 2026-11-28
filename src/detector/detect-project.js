@@ -7,7 +7,6 @@ export const IGNORED_DIRS = new Set([
   ".git",
   ".venv",
   "venv",
-  "env",
   "vendor",
   "dist",
   "build",
@@ -19,6 +18,32 @@ export const IGNORED_DIRS = new Set([
   "coverage",
   ".aisg"
 ]);
+
+const BUILD_OR_VENDOR_DIRS = new Set(["vendor", "dist", "build", "out", "target"]);
+
+export function isPythonVirtualenvDir(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return false;
+  return (
+    fs.existsSync(path.join(dirPath, "pyvenv.cfg")) ||
+    fs.existsSync(path.join(dirPath, "Scripts", "python.exe")) ||
+    fs.existsSync(path.join(dirPath, "bin", "python")) ||
+    fs.existsSync(path.join(dirPath, "bin", "python3"))
+  );
+}
+
+/**
+ * Returns directory exclusions for scanners, excluding "env" only when it is a real Python virtualenv.
+ */
+export function getIgnoredDirsForTarget(targetDir) {
+  const dirs = new Set(IGNORED_DIRS);
+  if (targetDir) {
+    const envDir = path.join(path.resolve(targetDir), "env");
+    if (fs.existsSync(envDir) && isPythonVirtualenvDir(envDir)) {
+      dirs.add("env");
+    }
+  }
+  return [...dirs];
+}
 
 export const IGNORED_BINARY_EXTS = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico",
@@ -55,7 +80,8 @@ export function detectProject(projectPath) {
   const frameworks = new Set();
   const domains = new Set();
   const manifests = [];
-  const skipped = { dirs: 0, symlinksOutside: 0, oversizedOrBinary: 0 };
+  const excludedBuildDirs = new Set();
+  const skipped = { dirs: 0, symlinksOutside: 0, oversizedOrBinary: 0, excludedBuildDirs: [] };
   const sampleSignals = { auth: false, ecommerce: false, database: false, docker: false, frontend: false, backendApi: false, aiFeatures: false };
   let totalSourceFiles = 0;
 
@@ -115,8 +141,15 @@ export function detectProject(projectPath) {
     for (const entry of entries) {
       const fullPath = path.join(dirPath, entry.name);
       if (entry.isDirectory()) {
+        if (entry.name === "env" && isPythonVirtualenvDir(fullPath)) {
+          skipped.dirs += 1;
+          continue;
+        }
         if (IGNORED_DIRS.has(entry.name)) {
           skipped.dirs += 1;
+          if (BUILD_OR_VENDOR_DIRS.has(entry.name)) {
+            excludedBuildDirs.add(toPosixRel(rootReal, fullPath));
+          }
           continue;
         }
         const check = resolveInsideRoot(rootReal, fullPath);
@@ -230,6 +263,19 @@ export function detectProject(projectPath) {
     domains.add("general_baseline");
   }
 
+  const sortedExcludedBuildDirs = [...excludedBuildDirs].sort();
+  skipped.excludedBuildDirs = sortedExcludedBuildDirs;
+
+  const notes = [];
+  if (!profileKnown) {
+    notes.push("No specific programming language or framework was recognized; universal baseline security checks will still run.");
+  }
+  if (sortedExcludedBuildDirs.length > 0) {
+    notes.push(
+      `Skipped build/vendor folders during scanning (${sortedExcludedBuildDirs.join(", ")}). Confirm no original source code or secrets live inside them.`
+    );
+  }
+
   return {
     projectName: path.basename(rootReal),
     profileKnown,
@@ -240,8 +286,6 @@ export function detectProject(projectPath) {
     totalSourceFiles,
     skipped,
     signals: sampleSignals,
-    notes: profileKnown
-      ? []
-      : ["No specific programming language or framework was recognized; universal baseline security checks will still run."]
+    notes
   };
 }

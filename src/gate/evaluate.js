@@ -42,7 +42,7 @@ export function evaluateGate({ targetDir, findings, toolsStatus, today = null, r
     return finding;
   });
 
-  const blockingFindings = updatedFindings.filter(
+  const blockingConfirmed = updatedFindings.filter(
     (f) =>
       f.verification_status === "confirmed" &&
       (f.severity === "critical" || f.severity === "high") &&
@@ -50,11 +50,27 @@ export function evaluateGate({ targetDir, findings, toolsStatus, today = null, r
       f.retest_status !== "waived"
   );
 
-  if (blockingFindings.length > 0) {
-    const critCount = blockingFindings.filter((f) => f.severity === "critical").length;
-    const highCount = blockingFindings.filter((f) => f.severity === "high").length;
+  const blockingUnverified = updatedFindings.filter(
+    (f) =>
+      f.verification_status === "needs_validation" &&
+      (f.severity === "critical" || f.severity === "high") &&
+      f.retest_status !== "fixed_verified" &&
+      f.retest_status !== "waived"
+  );
+
+  if (blockingConfirmed.length > 0) {
+    const critCount = blockingConfirmed.filter((f) => f.severity === "critical").length;
+    const highCount = blockingConfirmed.filter((f) => f.severity === "high").length;
     blockReasons.push(
       `${critCount} Critical and ${highCount} High confirmed findings remain open.`
+    );
+  }
+
+  if (blockingUnverified.length > 0) {
+    const critUnverified = blockingUnverified.filter((f) => f.severity === "critical").length;
+    const highUnverified = blockingUnverified.filter((f) => f.severity === "high").length;
+    blockReasons.push(
+      `${critUnverified} Critical and ${highUnverified} High unverified findings require independent verification or remediation before passing.`
     );
   }
 
