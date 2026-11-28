@@ -66,7 +66,7 @@ AiSG ships a zero-dependency stdio MCP server (`src/mcp/server.js`) registered v
 
 ## GitHub Actions Pull Request Gate
 
-Copy [templates/github-actions/aisg-gate.yml](templates/github-actions/aisg-gate.yml) (or run `node src/cli.js init-ci "<project>"`) to automatically fail Pull Requests whenever open Critical or High findings lack an active time-bound exception.
+Copy [templates/github-actions/aisg-gate.yml](templates/github-actions/aisg-gate.yml) (or run `node src/cli.js init-ci "<project>"`) to automatically fail Pull Requests whenever open Critical or High findings lack an active time-bound exception. The workflow uses pinned open-source scanner versions (`Opengrep v2.1.0`, `Gitleaks v8.30.1`, `Trivy v0.76.2`) verified with SHA-256 checksums, and works either with a bundled `.aisg/` folder or by checking out the pinned `McFlurry76/ai-security-gate` release automatically.
 
 ## Where Reports Are Stored
 

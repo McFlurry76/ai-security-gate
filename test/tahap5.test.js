@@ -10,6 +10,8 @@ import { handleRpcMessage } from "../src/mcp/server.js";
 import { findPotentialUnredactedSecrets } from "../src/normalizer/redact.js";
 import { readProjectHistory } from "../src/reporter/report.js";
 import { initGithubActionsWorkflow, installPluginToAntigravity } from "../src/setup/install-plugin.js";
+import { PINNED_TOOL_RELEASES, verifyBufferSha256 } from "../src/setup/pinned-releases.js";
+import { installOpengrepWindows } from "../src/setup/tools.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -34,7 +36,7 @@ function runCliAsync(args, envOverrides = {}) {
   });
 }
 
-test("GitHub Actions workflow template uses free CLI scanners and enforces merge gate", () => {
+test("GitHub Actions workflow template uses pinned CLI releases with SHA-256 verification and enforces merge gate", async () => {
   const wfPath = path.join(PROJECT_ROOT, "templates", "github-actions", "aisg-gate.yml");
   assert.equal(fs.existsSync(wfPath), true);
   const yml = fs.readFileSync(wfPath, "utf8");
@@ -45,8 +47,40 @@ test("GitHub Actions workflow template uses free CLI scanners and enforces merge
   assert.ok(yml.includes("trivy"));
   assert.ok(yml.includes("--github-summary"));
   assert.ok(yml.includes("actions/upload-artifact@v4"));
+  assert.ok(yml.includes("sha256sum -c -"));
+  assert.ok(!yml.includes("releases/latest"));
   assert.ok(!yml.includes("gitleaks-action"));
   assert.ok(!yml.includes("opengrep-rules"));
+
+  for (const spec of [
+    PINNED_TOOL_RELEASES.opengrep.linux_x64,
+    PINNED_TOOL_RELEASES.gitleaks.linux_x64,
+    PINNED_TOOL_RELEASES.trivy.linux_x64
+  ]) {
+    assert.ok(yml.includes(spec.url), `Workflow should pin URL for ${spec.assetName}`);
+    assert.ok(yml.includes(spec.sha256), `Workflow should pin SHA-256 for ${spec.assetName}`);
+  }
+
+  const goodBuf = Buffer.from("clean-binary-bytes");
+  const expectedGood = verifyBufferSha256(goodBuf, "").actual;
+  assert.equal(verifyBufferSha256(goodBuf, expectedGood).ok, true);
+  assert.equal(verifyBufferSha256(Buffer.from("tampered-bytes"), expectedGood).ok, false);
+
+  const fakeHome = makeTempDir("aisg-og-sha-");
+  try {
+    const badInstall = await installOpengrepWindows(fakeHome, {
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => Buffer.from("tampered-archive-payload")
+      })
+    });
+    assert.equal(badInstall.ok, false);
+    assert.ok(badInstall.message.includes("SHA-256 verification failed"));
+    assert.equal(fs.existsSync(path.join(fakeHome, ".opengrep")), false);
+  } finally {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
 });
 
 test("GitHub Actions simulation blocks vulnerable PR, writes redacted step summary, opens on fix, and logs history", async () => {

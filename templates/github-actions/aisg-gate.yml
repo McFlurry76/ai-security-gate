@@ -23,36 +23,45 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Verify AiSG availability in repository
+      - name: Resolve AiSG CLI runner (local bundle or pinned v1.0.0 release)
         run: |
-          if [ ! -f ".aisg/src/cli.js" ]; then
-            echo "Bundle AiSG under .aisg/ or checkout your AiSG repository here before running the scan."
-            exit 1
+          set -euo pipefail
+          if [ -f ".aisg/src/cli.js" ]; then
+            echo "AISG_CLI=.aisg/src/cli.js" >> "$GITHUB_ENV"
+          elif [ -f "src/cli.js" ] && [ -f "rules/web-backend.yaml" ]; then
+            echo "AISG_CLI=src/cli.js" >> "$GITHUB_ENV"
+          else
+            git -c advice.detachedHead=false clone --depth 1 --branch v1.0.0 https://github.com/McFlurry76/ai-security-gate.git "${{ runner.temp }}/aisg-runner"
+            echo "AISG_CLI=${{ runner.temp }}/aisg-runner/src/cli.js" >> "$GITHUB_ENV"
           fi
 
-      - name: Install Opengrep, Gitleaks CLI, and Trivy (free open-source releases)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned Opengrep, Gitleaks, and Trivy with SHA-256 verification
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
 
-          # Official Opengrep CLI (uses AiSG MIT-licensed local rules in rules/)
-          OG_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/opengrep/opengrep/releases/latest" | jq -r '.assets[] | select(.name | test("opengrep_manylinux_x86$")) | .browser_download_url' | head -n1)
-          curl -fsSL "$OG_URL" -o "$HOME/.local/bin/opengrep"
-          chmod +x "$HOME/.local/bin/opengrep"
+          # Pinned Opengrep v2.1.0 (uses AiSG MIT-licensed local rules in rules/)
+          OG_BIN="/tmp/opengrep_linux_x86"
+          curl -fsSL "https://github.com/opengrep/opengrep/releases/download/v2.1.0/opengrep_linux_x86" -o "$OG_BIN"
+          echo "d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974  $OG_BIN" | sha256sum -c -
+          install -m 0755 "$OG_BIN" "$HOME/.local/bin/opengrep"
+          rm -f "$OG_BIN"
 
-          # Official Gitleaks CLI (open-source standalone binary, free for unlimited repos)
-          GL_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/gitleaks/gitleaks/releases/latest" | jq -r '.assets[] | select(.name | test("linux_x64\\.tar\\.gz$")) | .browser_download_url' | head -n1)
-          curl -fsSL "$GL_URL" -o /tmp/gitleaks.tar.gz
-          tar -xzf /tmp/gitleaks.tar.gz -C "$HOME/.local/bin" gitleaks
+          # Pinned Gitleaks v8.30.1 (official MIT open-source CLI binary)
+          GL_TGZ="/tmp/gitleaks_8.30.1_linux_x64.tar.gz"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" -o "$GL_TGZ"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $GL_TGZ" | sha256sum -c -
+          tar -xzf "$GL_TGZ" -C "$HOME/.local/bin" gitleaks
           chmod +x "$HOME/.local/bin/gitleaks"
+          rm -f "$GL_TGZ"
 
-          # Official Trivy CLI
-          TRIVY_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/aquasecurity/trivy/releases/latest" | jq -r '.assets[] | select(.name | test("Linux-64bit\\.tar\\.gz$")) | .browser_download_url' | head -n1)
-          curl -fsSL "$TRIVY_URL" -o /tmp/trivy.tar.gz
-          tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
+          # Pinned Trivy v0.76.2 (official Apache-2.0 CLI binary)
+          TRIVY_TGZ="/tmp/trivy_0.76.2_Linux-64bit.tar.gz"
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz" -o "$TRIVY_TGZ"
+          echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  $TRIVY_TGZ" | sha256sum -c -
+          tar -xzf "$TRIVY_TGZ" -C "$HOME/.local/bin" trivy
           chmod +x "$HOME/.local/bin/trivy"
+          rm -f "$TRIVY_TGZ"
 
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -60,7 +69,7 @@ jobs:
         env:
           AISG_REPORTS_DIR: ${{ runner.temp }}/aisg-reports
         run: |
-          node .aisg/src/cli.js scan . --out "${{ runner.temp }}/aisg-run" --skip-osv --github-summary
+          node "$AISG_CLI" scan . --out "${{ runner.temp }}/aisg-run" --skip-osv --github-summary
 
       - name: Upload redacted security report artifact
         if: always()

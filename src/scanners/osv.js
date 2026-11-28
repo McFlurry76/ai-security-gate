@@ -42,11 +42,13 @@ function formatOsvError(res) {
   return tail || `OSV-Scanner failed (exit code ${res?.exitCode ?? "unknown"})`;
 }
 
+export const DEFAULT_OSV_TIMEOUT_MS = 25_000;
+
 export async function runOsvScanner({
   binaryPath,
   targetDir,
   tempDir,
-  timeoutMs
+  timeoutMs = DEFAULT_OSV_TIMEOUT_MS
 }) {
   if (!binaryPath) {
     return {
@@ -67,15 +69,6 @@ export async function runOsvScanner({
     allowedExitCodes: [0, 1, 128]
   });
 
-  if (res.timedOut) {
-    return {
-      tool: "osv-scanner",
-      status: "timeout",
-      error: "OSV-Scanner exceeded the 2-minute timeout.",
-      rawResults: []
-    };
-  }
-
   if (res.exitCode === 128 && !fs.existsSync(outFile)) {
     return {
       tool: "osv-scanner",
@@ -84,11 +77,11 @@ export async function runOsvScanner({
     };
   }
 
-  if ((!res.ok || !fs.existsSync(outFile)) && isOsvNetworkFailure(res)) {
+  if (res.timedOut || ((!res.ok || !fs.existsSync(outFile)) && isOsvNetworkFailure(res))) {
     const offlineArgs = buildOsvArgs({ outFile, absTarget, offline: true });
     const offlineRes = await runScannerProcess(binaryPath, offlineArgs, {
       cwd: tempDir,
-      timeoutMs,
+      timeoutMs: Math.min(timeoutMs, 10_000),
       allowedExitCodes: [0, 1, 128]
     });
 
@@ -98,10 +91,13 @@ export async function runOsvScanner({
     if (offlineRes.ok && fs.existsSync(outFile)) {
       res = offlineRes;
     } else {
+      const waitSec = Math.max(1, Math.round(timeoutMs / 1000));
       return {
         tool: "osv-scanner",
         status: "skipped_offline",
-        error: "OSV online database (api.osv.dev) could not be reached and no local offline database is cached.",
+        error: res.timedOut
+          ? `OSV-Scanner timed out reaching api.osv.dev after ${waitSec}s and no local offline database is cached.`
+          : "OSV online database (api.osv.dev) could not be reached and no local offline database is cached.",
         rawResults: []
       };
     }

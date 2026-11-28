@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
+import { PINNED_TOOL_RELEASES, verifyBufferSha256 } from "./pinned-releases.js";
 
 export const TOOL_DEFINITIONS = {
   opengrep: {
@@ -414,7 +415,7 @@ export function getInstallSteps(missingIds, platform = process.platform) {
         return {
           id,
           customInstaller: "opengrep_win32",
-          display: "Download the official Windows release archive from github.com/opengrep/opengrep into %USERPROFILE%\\.opengrep\\cli\\"
+          display: `Download and verify Opengrep ${PINNED_TOOL_RELEASES.opengrep.tag} (${PINNED_TOOL_RELEASES.opengrep.win32_x64.assetName}) into %USERPROFILE%\\.opengrep\\cli\\`
         };
       }
       if (id === "osv-scanner") {
@@ -541,32 +542,34 @@ export async function runOptionalSetup(options = {}) {
   };
 }
 
-async function installOpengrepWindows(homeDir = os.homedir()) {
-  const res = await fetch("https://api.github.com/repos/opengrep/opengrep/releases/latest", {
-    headers: { "User-Agent": "AiSG-Setup" }
-  });
-  if (!res.ok) {
-    return { id: "opengrep", ok: false, message: `Failed to check Opengrep releases (HTTP ${res.status})` };
-  }
-  const release = await res.json();
-  const asset = (release.assets || []).find((a) => a.name === "opengrep_windows_x86.zip");
-  if (!asset) {
-    return { id: "opengrep", ok: false, message: "Asset opengrep_windows_x86.zip was not found in the latest release." };
-  }
+export async function installOpengrepWindows(homeDir = os.homedir(), options = {}) {
+  const ogRelease = PINNED_TOOL_RELEASES.opengrep;
+  const spec = ogRelease.win32_x64;
+  const tag = String(options.tag || ogRelease.tag).replace(/[^a-zA-Z0-9._-]/g, "");
+  const downloadUrl = options.url || spec.url;
+  const expectedSha256 = options.expectedSha256 || spec.sha256;
+  const fetchImpl = options.fetchImpl || fetch;
 
-  const tag = String(release.tag_name || "latest").replace(/[^a-zA-Z0-9._-]/g, "");
   const cliBase = path.join(homeDir, ".opengrep", "cli");
   const versionDir = path.join(cliBase, tag);
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aisg-og-"));
-  const zipPath = path.join(tmpDir, asset.name);
+  const zipPath = path.join(tmpDir, spec.assetName);
 
   try {
-    console.log(`Downloading Opengrep ${tag} (${asset.name})...`);
-    const dl = await fetch(asset.browser_download_url, { headers: { "User-Agent": "AiSG-Setup" } });
+    console.log(`Downloading Opengrep ${tag} (${spec.assetName})...`);
+    const dl = await fetchImpl(downloadUrl, { headers: { "User-Agent": "AiSG-Setup" } });
     if (!dl.ok) {
       return { id: "opengrep", ok: false, message: `Failed to download Opengrep (HTTP ${dl.status})` };
     }
     const buf = Buffer.from(await dl.arrayBuffer());
+    const shaCheck = verifyBufferSha256(buf, expectedSha256);
+    if (!shaCheck.ok) {
+      return {
+        id: "opengrep",
+        ok: false,
+        message: `SHA-256 verification failed for ${spec.assetName}: expected ${shaCheck.expected}, got ${shaCheck.actual}. Extraction aborted.`
+      };
+    }
     fs.writeFileSync(zipPath, buf);
 
     fs.mkdirSync(versionDir, { recursive: true });

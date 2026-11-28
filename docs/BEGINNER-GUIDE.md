@@ -107,7 +107,7 @@ Once `expires_at` passes, AiSG **automatically revokes the waiver** and blocks t
   ```bash
   node src/cli.js init-ci "/path/to/your-project"
   ```
-  Also merge the rules from `templates/gitignore/.aisg.gitignore.example` into your `.gitignore` so `.env` files and private keys are never committed.
+  The workflow verifies pinned scanner releases (`Opengrep v2.1.0`, `Gitleaks v8.30.1`, `Trivy v0.76.2`) using SHA-256 checksums and uses a local `.aisg/` copy or checks out the pinned AiSG release automatically. Also merge the rules from `templates/gitignore/.aisg.gitignore.example` into your `.gitignore` so `.env` files and private keys are never committed.
 
 ---
 
